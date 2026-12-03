@@ -2,132 +2,62 @@
 
 English / [日本語](README_JA.md)
 
-This directory contains scripts for pre-training language models.
+Language-model pre-training scripts, based on the Hugging Face Transformers examples. Each takes a config file; keys are parsed into `ModelArguments`, `DataTrainingArguments`, and `TrainingArguments`.
 
-## Available Scripts
+| Script | Objective | Arguments |
+| --- | --- | --- |
+| `run_mlm.py` | Masked Language Modeling | `src/mirei/constract_llm/train/language_model/mlm/data_class/` |
+| `run_clm.py` | Causal Language Modeling | `src/mirei/constract_llm/train/language_model/clm/data_class/` |
+| `run_mntp.py` | Masked Next Token Prediction | `src/mirei/constract_llm/train/language_model/mntp/data_class/` |
 
-- `run_mlm.py` - Script for Masked Language Modeling (MLM) pre-training
-- `run_mntp.py` - Script for Masked Next Token Prediction (MNTP) pre-training
-- `run_clm.py` - Script for Causal Language Modeling (CLM) pre-training and fine-tuning (e.g., GPT, GPT-2, Llama, etc.)
-
-## Masked Language Modeling (MLM)
-
-The `run_mlm.py` script is used for pre-training models using the Masked Language Modeling objective, where random tokens in the input are masked and the model is trained to predict the original tokens.
-
-### Key Features
-
-- Supports various model architectures (BERT, RoBERTa, etc.)
-- Configurable masking probability
-- Supports both line-by-line and concatenated text processing
-- Evaluation using accuracy metrics
-
-### Usage
+## Usage
 
 ```bash
-python scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
+# MLM (ModernBERT)
+uv run python scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
+
+# CLM (Llama, Mistral, Qwen2.5)
+uv run python scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
+
+# Multi-GPU
+uv run torchrun --standalone --nnodes 1 --nproc-per-node $NUM_GPU \
+  scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
 ```
 
-For multi-GPU training:
+`run_mntp.py` takes the same form. The repository has no MNTP config.
 
-```bash
-uv run torchrun \
-  --standalone \
-  --nnodes 1 \
-  --nproc-per-node $NUM_GPU \
-  scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
-```
+## `run_mlm.py` / `run_clm.py`
 
-### Custom Parameters
+Common data options:
 
-For detailed parameter information, refer to the data classes in `src/mirei/constract_llm/train/language_model/mlm/data_class/`.
+- Input: a Hub dataset (`dataset_name`, `dataset_config_name`), local files (`train_file`, `validation_file`), or pre-tokenized data (`tokenized_dataset_path` for a `save_to_disk` DatasetDict, or `tokenized_{train,validation,test}_files` for Arrow shard globs).
+- `streaming`, `max_seq_length`, `max_train_samples`, `max_eval_samples`, `validation_split_percentage`.
+- `universal_checkpoint_resume`: resume once from a DeepSpeed Universal Checkpoint. See [`../README.md`](../README.md#resuming-on-a-different-number-of-gpus).
 
-## Masked Next Token Prediction (MNTP)
+Evaluation reports loss and perplexity; accuracy is added only when `prediction_loss_only` is `false` (every bundled config sets it to `true`). Training resumes from the last checkpoint in `output_dir` unless `overwrite_output_dir` is set.
 
-The `run_mntp.py` script is used for pre-training models using the Masked Next Token Prediction objective, where the model is trained to predict the next token after a masked token.
+MLM-specific options: `mlm_probability` (0.3 in the ModernBERT configs) and `line_by_line`. CLM-specific option: `keep_linebreaks`.
 
-### Key Features
+## `run_mntp.py`
 
-- Uses AutoModelForCausalLM architecture
-- Configurable LoRA parameters for efficient training
+Trains a decoder with an MLM-style collator. The model is loaded with `AutoModelForCausalLM`, so its `config.json` must map `AutoModelForCausalLM` to an MNTP class through `auto_map` (for example, `LlamaBiForMNTP` saved by [`model/save_custom_model.py`](../../model/README.md) with `task_type: mntp`).
 
-### Usage
+Options in `CustomArguments`:
 
-```bash
-python scripts/constract_llm/train/pt/run_mntp.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
-```
+- `mask_token_type` (default `blank`): mask token used when the tokenizer has none. `blank` uses `_`, `eos` uses the EOS token, `mask` adds `<mask>`.
+- `data_collator_type` (default `default`): `default` or `all_mask`.
+- `lora` (default `False`), `lora_r` (default `8`; `lora_alpha` is `2 * lora_r`), `lora_dropout` (default `0.05`).
+- `stop_after_n_steps` (default `100000000`): stop training after this many steps.
 
-For multi-GPU training:
+## Configs
 
-```bash
-uv run torchrun \
-  --standalone \
-  --nnodes 1 \
-  --nproc-per-node $NUM_GPU \
-  scripts/constract_llm/train/pt/run_mntp.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
-```
+All configs are under `config/constract_llm/train/pt/` and use `ds_config/ds_zero2.json`.
 
-### Custom Parameters
+| Directory | Script |
+| --- | --- |
+| `ModernBERT-{JP,EN}-{0.5B,1B,3B}/` | `run_mlm.py` |
+| `Llama-{JP,EN}-{0.5B,1B,3B}/` | `run_clm.py` |
+| `Mistral-EN-0.5B/` | `run_clm.py` |
+| `Qwen2.5-Scratch-EN-0.5B/` | `run_clm.py` |
 
-- `mask_token_type`: Type of token to use for masking ('blank', 'eos', or 'mask')
-- `data_collator_type`: Type of data collator to use ('default' or 'all_mask')
-- `lora`: Whether to use LoRA for training
-- `lora_r`: Rank of the LoRA matrices
-- `lora_dropout`: Dropout probability for LoRA layers
-- `stop_after_n_steps`: Number of steps after which to stop training
-
-For detailed parameter information, refer to the data classes in `src/mirei/constract_llm/train/language_model/mntp/data_class/`.
-
-## Configuration Files
-
-Configuration files for pre-training are stored in `config/constract_llm/train/pt/`:
-
-- `Llama-JP-0.5B/stage1.json` - Configuration for stage 1 pre-training of Llama-JP-0.5B
-- `Llama-JP-0.5B/stage2.json` - Configuration for stage 2 pre-training of Llama-JP-0.5B
-- `Llama-EN-0.5B/stage1.json` - Configuration for stage 1 English pre-training of Llama-0.5B
-- `Llama-EN-0.5B/stage2.json` - Configuration for stage 2 English pre-training of Llama-0.5B
-- `Llama-JP-1B/stage1.json` (total batch matched to 0.5B) / `Llama-JP-1B/stage1-bs8192.json` / `Llama-JP-1B/stage2.json` (total batch matched to 0.5B) / `Llama-JP-1B/stage2-bs1024.json` - Configuration for intermediate-scale Japanese pre-training of Llama-1B
-- `Llama-EN-1B/stage1.json` (total batch matched to 0.5B) / `Llama-EN-1B/stage1-bs8192.json` / `Llama-EN-1B/stage2.json` (total batch matched to 0.5B) / `Llama-EN-1B/stage2-bs1024.json` - Configuration for intermediate-scale English pre-training of Llama-1B
-- `Llama-JP-3B/stage1.json` (total batch matched to 0.5B) / `Llama-JP-3B/stage1-bs16384.json` / `Llama-JP-3B/stage2.json` (total batch matched to 0.5B) / `Llama-JP-3B/stage2-bs2048.json` - Configuration for scaled Japanese pre-training of Llama-3B
-- `Llama-EN-3B/stage1.json` (total batch matched to 0.5B) / `Llama-EN-3B/stage1-bs16384.json` / `Llama-EN-3B/stage2.json` (total batch matched to 0.5B) / `Llama-EN-3B/stage2-bs2048.json` - Configuration for scaled English pre-training of Llama-3B
-- `ModernBERT-JP-0.5B/stage1.json` - Configuration for stage 1 pre-training of ModernBERT-JP-0.5B
-- `ModernBERT-JP-0.5B/stage2.json` - Configuration for stage 2 pre-training of ModernBERT-JP-0.5B
-- `ModernBERT-EN-0.5B/stage1.json` - Configuration for stage 1 English pre-training of ModernBERT-0.5B
-- `ModernBERT-EN-0.5B/stage2.json` - Configuration for stage 2 English pre-training of ModernBERT-0.5B
-- `ModernBERT-JP-1B/stage1.json` (total batch matched to 0.5B) / `ModernBERT-JP-1B/stage1-bs8192.json` / `ModernBERT-JP-1B/stage2.json` (total batch matched to 0.5B) / `ModernBERT-JP-1B/stage2-bs1024.json` - Configuration for intermediate-scale Japanese pre-training of ModernBERT-1B
-- `ModernBERT-EN-1B/stage1.json` (total batch matched to 0.5B) / `ModernBERT-EN-1B/stage1-bs8192.json` / `ModernBERT-EN-1B/stage2.json` (total batch matched to 0.5B) / `ModernBERT-EN-1B/stage2-bs1024.json` - Configuration for intermediate-scale English pre-training of ModernBERT-1B
-- `ModernBERT-JP-3B/stage1.json` (total batch matched to 0.5B) / `ModernBERT-JP-3B/stage1-bs16384.json` / `ModernBERT-JP-3B/stage2.json` (total batch matched to 0.5B) / `ModernBERT-JP-3B/stage2-bs2048.json` - Configuration for scaled Japanese pre-training of ModernBERT-3B
-- `ModernBERT-EN-3B/stage1.json` (total batch matched to 0.5B) / `ModernBERT-EN-3B/stage1-bs16384.json` / `ModernBERT-EN-3B/stage2.json` (total batch matched to 0.5B) / `ModernBERT-EN-3B/stage2-bs2048.json` - Configuration for scaled English pre-training of ModernBERT-3B
-
-
-## Causal Language Modeling (CLM)
-
-The `run_clm.py` script is used for pre-training and fine-tuning models using the Causal Language Modeling objective, where the model is trained to predict the next token in a sequence (auto-regressive). This is suitable for GPT, GPT-2, Llama, and other decoder-based architectures.
-
-### Key Features
-
-- Supports HuggingFace `AutoModelForCausalLM` and compatible architectures
-- Flexible dataset loading (local files or HuggingFace datasets)
-- Configurable via JSON config files (ModelArguments, DataTrainingArguments, TrainingArguments)
-- Supports distributed/multi-GPU training via `torchrun`
-- Evaluation with perplexity and accuracy metrics
-- Resume training from checkpoints
-
-### Usage
-
-```bash
-python scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/YourCLMConfig/stage2.json
-```
-
-For multi-GPU training:
-
-```bash
-uv run torchrun \
-  --standalone \
-  --nnodes 1 \
-  --nproc-per-node $NUM_GPU \
-  scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/YourCLMConfig/stage2.json
-```
-
-### Custom Parameters
-
-For detailed parameter information, refer to the data classes in `src/mirei/constract_llm/train/language_model/clm/data_class/`.
+Each directory has `stage1.json` and `stage2.json`; stage 2 starts from the stage-1 model. The 1B and 3B directories also have batch-size variants: `stage1.json` / `stage2.json` keep the same total batch size as 0.5B, and `stage1-bs8192.json` / `stage2-bs1024.json` (1B) and `stage1-bs16384.json` / `stage2-bs2048.json` (3B) use the larger total batch size given in the file name.

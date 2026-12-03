@@ -2,57 +2,50 @@
 
 [English](README.md) / 日本語
 
-このディレクトリには、データセットを訓練・検証・テストセットに分割するスクリプトが含まれています。
+`split.py` は、データセットを訓練・検証・テストセットに分割します。
 
-## 概要
-
-`split.py`スクリプトは、データセットを訓練（train）、検証（validation）、テスト（test）の各セットに分割します。これは機械学習モデルの訓練と評価のために重要なステップです。
-
-## 機能
-
-- ランダム分割または連続分割をサポート
-- テストサイズと検証サイズを比率または絶対数で指定可能
-- 層化サンプリングのサポート（指定されたキーに基づく）
-- 再現性のためのランダムシード設定
-
-## 使用方法
+## 使い方
 
 ```bash
-python scripts/constract_llm/dataset/split/split.py config/constract_llm/dataset/split/config.json
+uv run python scripts/constract_llm/dataset/split/split.py config/constract_llm/dataset/split/config.json
 ```
 
-コマンドライン引数を使用して設定ファイルの値を上書きすることも可能です：
+設定ファイルの値はコマンドライン引数で上書きできます。
 
 ```bash
-python scripts/constract_llm/dataset/split/split.py config/constract_llm/dataset/split/config.json --test_size=0.2 --val_size=0.1
+uv run python scripts/constract_llm/dataset/split/split.py config/constract_llm/dataset/split/config.json --test_size=0.2 --val_size=0.1
 ```
+
+入力はローカルの JSON ファイルまたは Hugging Face データセット名で、Hugging Face データセットの場合は `train` 分割（`train` がなければ最初の分割）だけを読み込みます。
+
+`output_dir` には `train.json` と `test.json`、`val_size` を指定した場合は `validation.json` も出力されます。
+
+- サイズを浮動小数点数で指定すると割合（0 と 1 の間、両端を含まない）、整数で指定すると件数として扱います。
+- `random` は `random_seed` でシャッフルしてから分割し、`sequential` は入力順のまま分割します。
+- `stratify_key` を指定すると、そのキーの値でレコードをグループに分け、グループごとに同じ比率で分割します。端数で余ったレコードはテストセットに入ります。
 
 ## 設定ファイル
 
-設定ファイルは`config/constract_llm/dataset/split/config.json`にあります。
-
-### 設定例
+設定例: `config/constract_llm/dataset/split/config.json`
 
 ```json
 {
-    "dataset_name_or_path": "imdb",
-    "output_dir": "./data/misc/json",
-    "test_size": 0.1,
-    "val_size": 0.1,
-    "split_mode": "random",
-    "random_seed": 42,
-    "stratify_key": "label"
+  "dataset_name_or_path": "imdb",
+  "output_dir": "data/misc/json",
+  "test_size": 0.1,
+  "val_size": 0.1,
+  "split_mode": "random",
+  "random_seed": 42,
+  "stratify_key": "label"
 }
 ```
 
-### パラメータ説明
-
-| パラメータ | 説明 |
-|------------|------|
-| `dataset_name_or_path` | 入力データセットのパス。ローカルファイルまたはHugging Faceデータセット名 |
-| `output_dir` | 分割されたデータを保存するディレクトリ |
-| `test_size` | テスト分割に含めるデータセットの割合（浮動小数点数）または絶対サンプル数（整数） |
-| `val_size` | 検証分割に含めるデータセットの割合（浮動小数点数）または絶対サンプル数（整数） |
-| `split_mode` | データセットの分割モード。「random」または「sequential」 |
-| `random_seed` | 再現性のためのランダムシード |
-| `stratify_key` | 層化分割のためのキー。Noneの場合、層化は適用されない |
+| パラメータ | 既定値 | 説明 |
+| --- | --- | --- |
+| `dataset_name_or_path` | 必須 | ローカルの JSON ファイルまたは Hugging Face データセット名 |
+| `output_dir` | 必須 | 出力先ディレクトリ |
+| `test_size` | `0.2` | テストセットの割合（浮動小数点数）または件数（整数） |
+| `val_size` | `null` | 検証セットの割合（浮動小数点数）または件数（整数）。未指定なら検証セットを作らない |
+| `split_mode` | `random` | `random` または `sequential` |
+| `random_seed` | `42` | 乱数シード |
+| `stratify_key` | `null` | 層化分割に使うキー |

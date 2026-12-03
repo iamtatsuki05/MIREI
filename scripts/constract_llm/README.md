@@ -2,31 +2,37 @@
 
 English / [日本語](README_JA.md)
 
-This directory orchestrates the end-to-end workflow for constructing and operating language models used in the project.
+Scripts for building language models, turning them into sentence embedding models, and evaluating them.
 
-## Directory Structure
+## Directories
 
-- `dataset/` – Dataset preparation utilities
-  - `cleanse/` – Data cleansing and heuristic filtering.
-  - `preprocess/` – Field-level preprocessing and normalisation.
-  - `split/` – Train/validation/test partitioning.
-  - `hard_negative_mine/` – Hard negative mining for retrieval and ranking tasks.
-- `tokenizer/` – Training, extending, and merging tokenizers.
-- `model/` – Initialising base checkpoints and exporting customised model bundles.
-- `train/` – Launchers for language-model pre-training (`pt/`) and Sentence Transformer fine-tuning (`ft/`).
-- `eval/` – Evaluation helpers:
-  - `embedding/bench_sbert.py` – Sentence embedding benchmark runner.
-  - `isotropic/eval.py` – Alignment and uniformity (isotropy) metrics.
-  - `ft/run_jmteb.sh` – JMTEB evaluation script for sentence transformers.
-  - `pt/run_glue.py` – GLUE/JGLUE evaluation wrapper for language models.
+- [`dataset/`](dataset/README.md) – Dataset preparation.
+  - [`cleanse/`](dataset/cleanse/README.md) – Cleansing and heuristic filtering.
+  - [`preprocess/`](dataset/preprocess/README.md) – Preprocessing and normalisation.
+  - [`split/`](dataset/split/README.md) – Train/validation/test split.
+  - `hard_negative_mine/` – Hard negative mining for retrieval data.
+  - `prepare_english_embedding_data.py` – Builds the English WSL/FT data for `train/ft/`.
+- [`tokenizer/`](tokenizer/README.md) – Train, merge, and extend tokenizers.
+- [`model/`](model/README.md) – `init_model.py` initialises models; `save_custom_model.py` saves custom (bidirectional) models and can push them to the Hub.
+- [`train/`](train/README.md) – Training.
+  - [`pt/`](train/pt/README.md) – Pre-training with MLM, CLM, or MNTP.
+  - [`ft/`](train/ft/README.md) – Sentence Transformer contrastive training (WSL and FT stages).
+  - `tools/` – DeepSpeed ZeRO to Universal Checkpoint conversion.
+- [`eval/`](eval/README.md) – Evaluation.
+  - `pt/` – Fine-tuning evaluation of pre-trained models on GLUE/JGLUE, SQuAD/JSQuAD, and CommonsenseQA/JCommonsenseQA.
+  - `ft/` – JMTEB commands for sentence embedding models.
+  - `embedding/` – MTEB evaluation and an embedding speed benchmark.
+  - [`isotropic/`](eval/isotropic/README.md) – Alignment and uniformity.
+  - [`analysis/`](eval/analysis/README.md) – Attention and embedding geometry analysis.
 
-## Typical Workflow
+## Workflow
 
-1. **Prepare datasets** – cleanse, preprocess, split, and optionally mine hard negatives.
-2. **Prepare tokenizer** – train a new SentencePiece model or extend/merge existing tokenizers.
-3. **Prepare model** – initialise base checkpoints or package custom variants for specific tasks.
-4. **Train** – run pre-training jobs (MLM, MNTP, CLM) or Sentence Transformer fine-tuning.
-5. **Evaluate** – execute embedding benchmarks, isotropy checks, JMTEB, or JGLUE evaluations.
-6. **Publish** – (optional) run `model/save_custom_model.py` to create distributable artefacts or push to the Hub.
+1. **Data**: cleanse, preprocess, and split the data; mine hard negatives if needed.
+2. **Tokenizer**: train a SentencePiece model, or merge/extend an existing tokenizer.
+3. **Model**: initialise the model with `model/init_model.py`.
+4. **Pre-training**: run `train/pt/` (MLM for encoders, CLM for decoders).
+5. **Bidirectional conversion**: save decoder checkpoints as bidirectional models with `model/save_custom_model.py`.
+6. **Embedding training**: run `train/ft/run_st.py` for the WSL stage (`pt.json`) and then the FT stage (`ft.json`).
+7. **Evaluation**: run the scripts under `eval/`.
 
-Refer to each subdirectory’s README for configuration schemas, command examples, and advanced options.
+See each directory's README for options and config examples.

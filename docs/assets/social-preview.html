@@ -1,0 +1,255 @@
+<!doctype html>
+<!--
+  Source for social-preview.png (the GitHub social preview, 1280×640).
+  Re-render from the repo root:
+    uv run python -c "from playwright.sync_api import sync_playwright as s;from pathlib import Path;p=s().start();b=p.chromium.launch();g=b.new_page(viewport={'width':1280,'height':640});g.goto(Path('docs/assets/social-preview.html').resolve().as_uri());g.screenshot(path='docs/assets/social-preview.png');b.close();p.stop()"
+  Scores are the JMTEB v2 results on the Hugging Face model cards of the Japanese 0.5B sentence encoders.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>MIREI social preview</title>
+    <style>
+      :root {
+        --bg: #f7f7f9;
+        --panel: #ffffff;
+        --panel-border: #e3e4e8;
+        --text: #1b1c20;
+        --text-dim: #6b6e78;
+        --accent: #3b6fd8;
+        --accent-soft: #e9effc;
+        --chip-bg: #ececf1;
+        --enc: #3b6fd8;
+        --dec: #e07a3f;
+        --dec2: #b9466a;
+        --mono: 'SF Mono', ui-monospace, Menlo, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+      }
+
+      body {
+        font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        background:
+          radial-gradient(900px 520px at 100% 100%, var(--accent-soft), transparent 70%),
+          var(--bg);
+        color: var(--text);
+        display: grid;
+        grid-template-columns: 500px 1fr;
+        gap: 40px;
+        align-items: center;
+        padding: 0 60px 0 72px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 84px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+      }
+
+      .tagline {
+        margin: 22px 0 0;
+        font-size: 30px;
+        line-height: 1.3;
+        font-weight: 500;
+        letter-spacing: -0.01em;
+      }
+
+      .tagline em {
+        font-style: normal;
+        color: var(--accent);
+      }
+
+      .meta {
+        margin-top: 32px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .chip {
+        padding: 7px 15px;
+        border-radius: 999px;
+        background: var(--chip-bg);
+        font-size: 16px;
+        border: 1px solid transparent;
+      }
+
+      .chip.badge {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-soft);
+      }
+
+      .url {
+        margin-top: 22px;
+        font-family: var(--mono);
+        font-size: 19px;
+        color: var(--text-dim);
+      }
+
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--panel-border);
+        border-radius: 16px;
+        padding: 24px 28px 22px;
+        box-shadow: 0 18px 48px -24px rgb(27 28 32 / 0.25);
+      }
+
+      .panel-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+
+      .panel-head h2 {
+        margin: 0;
+        font-size: 19px;
+      }
+
+      .panel-head span {
+        color: var(--text-dim);
+        font-size: 15px;
+      }
+
+      .legend {
+        display: flex;
+        gap: 18px;
+        font-size: 14px;
+        margin-bottom: 14px;
+        color: var(--text-dim);
+      }
+
+      .legend i {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+
+      .rows {
+        display: grid;
+        grid-template-columns: 112px 1fr;
+        row-gap: 10px;
+        column-gap: 12px;
+        align-items: center;
+      }
+
+      .task {
+        font-size: 14px;
+        color: var(--text-dim);
+        text-align: right;
+      }
+
+      .task b {
+        color: var(--text);
+      }
+
+      .bars {
+        display: grid;
+        gap: 3px;
+      }
+
+      .bar {
+        height: 13px;
+        border-radius: 0 3px 3px 0;
+        position: relative;
+      }
+
+      .bar span {
+        position: absolute;
+        left: calc(100% + 6px);
+        top: -2px;
+        font-family: var(--mono);
+        font-size: 11px;
+        color: var(--text-dim);
+      }
+
+      .note {
+        margin-top: 14px;
+        font-size: 12px;
+        color: var(--text-dim);
+      }
+    </style>
+  </head>
+  <body>
+    <section>
+      <h1>MIREI</h1>
+      <p class="tagline">What makes <em>decoder-based</em> sentence embeddings strong? Encoders and decoders, trained under matched conditions.</p>
+      <div class="meta">
+        <span class="chip badge">arXiv 2611.41554</span>
+        <span class="chip">NLP2026</span>
+        <span class="chip">ModernBERT · Llama · Sarashina</span>
+        <span class="chip">JA / EN · 0.5B / 1B</span>
+      </div>
+      <div class="url">github.com/iamtatsuki05/MIREI</div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head">
+        <h2>JMTEB v2</h2>
+        <span>Japanese 0.5B sentence encoders</span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="rows" id="rows"></div>
+      <div class="note">Bar length is linear from 40 to 85.</div>
+    </section>
+
+    <script>
+      const MODELS = [
+        { name: 'ModernBERT (encoder)', color: 'var(--enc)' },
+        { name: 'Llama-Bi (decoder)', color: 'var(--dec)' },
+        { name: 'Sarashina-Bi (decoder)', color: 'var(--dec2)' },
+      ]
+      const TASKS = [
+        ['Average', [62.07, 57.13, 62.81]],
+        ['Retrieval', [61.11, 50.17, 55.47]],
+        ['STS', [80.61, 77.67, 83.44]],
+        ['Classification', [55.38, 52.96, 58.5]],
+        ['Reranking', [65.11, 56.99, 66.82]],
+        ['Clustering', [48.15, 47.85, 49.8]],
+      ]
+      const LO = 40
+      const HI = 85
+
+      const legend = document.getElementById('legend')
+      MODELS.forEach((m) => {
+        const el = document.createElement('span')
+        el.innerHTML = `<i style="background:${m.color}"></i>${m.name}`
+        legend.appendChild(el)
+      })
+
+      const rows = document.getElementById('rows')
+      TASKS.forEach(([task, scores], i) => {
+        const label = document.createElement('div')
+        label.className = 'task'
+        label.innerHTML = i === 0 ? `<b>${task}</b>` : task
+        rows.appendChild(label)
+        const bars = document.createElement('div')
+        bars.className = 'bars'
+        scores.forEach((s, k) => {
+          const bar = document.createElement('div')
+          bar.className = 'bar'
+          bar.style.background = MODELS[k].color
+          bar.style.width = `${((s - LO) / (HI - LO)) * 88}%`
+          bar.innerHTML = `<span>${s.toFixed(2)}</span>`
+          bars.appendChild(bar)
+        })
+        rows.appendChild(bars)
+      })
+    </script>
+  </body>
+</html>

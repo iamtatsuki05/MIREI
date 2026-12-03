@@ -1,71 +1,53 @@
-# Model Initialization Script
+# Model Scripts
 
 English / [日本語](README_JA.md)
 
-This directory contains scripts for model initialization.
+Scripts that create randomly initialized models and export bidirectional custom models. Each script takes a config file (JSON, YAML, or TOML) as its first argument (`save_custom_model.py` also runs without one), and config values can be overridden on the command line as `--key=value`.
 
-## Scripts
+The sample configs set `push_to_hub: true`; pass `--push_to_hub=False` to save locally only.
 
-### `init_model.py`
+## `init_model.py`
 
-Initialise a pre-trained model and prepare it for fine-tuning or evaluation.
-
-**Key features**
-- Supports encoder, decoder, seq2seq, and generic architectures.
-- Loads checkpoints from the Hugging Face Hub or a local path.
-- Saves the hydrated model locally or pushes it to the Hub.
-- Allows deterministic runs via explicit seed control.
-
-**Usage**
+Builds a model with random weights from the config of an existing model (`from_config`) and saves it together with the tokenizer. No pretrained weights are loaded.
 
 ```bash
-python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json
+uv run python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json
+uv run python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json --seed=0 --push_to_hub=False
 ```
 
-You can also override configuration file values using command-line arguments:
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `model_name_or_path` | required | Model whose config is used (Hugging Face name or path) |
+| `tokenizer_name_or_path` | `null` | Tokenizer to save with the model. Defaults to `model_name_or_path` |
+| `revision` | `main` | Revision of the model config |
+| `tokenizer_revision` | `null` | Revision of the tokenizer. Defaults to `revision` |
+| `model_type` | required | `causal`, `masked`, `seq2seq` or `generic` (`AutoModelForCausalLM`, `AutoModelForMaskedLM`, `AutoModelForSeq2SeqLM`, `AutoModel`) |
+| `output_dir` | `null` | Output directory. Defaults to `<last component of model_name_or_path>-init` |
+| `push_to_hub` | `false` | Push the model and tokenizer to the Hugging Face Hub |
+| `private` | `true` | Make the Hub repository private |
+| `seed` | `42` | Random seed |
+| `repo_id` | `null` | Hub repository. Defaults to the last component of `output_dir` |
+
+Configs for each model size are in `config/constract_llm/model/init_model/` (for example `Llama-1B.json`, `ModernBERT-1B.json`, `Qwen2.5-0.5B.json`).
+
+## `save_custom_model.py`
+
+Loads a Llama, Mistral or Qwen2 checkpoint into the bidirectional model classes under `src/mirei/constract_llm/model/custom/` and saves it so that it can be loaded with `trust_remote_code=True`. The output directory gets the model, the tokenizer, a copy of `modeling_bidirectional_<family>.py`, and an `auto_map` entry in `config.json`.
 
 ```bash
-python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json --model_type=encoder --push_to_hub=False
+uv run python scripts/constract_llm/model/save_custom_model.py config/constract_llm/model/save_custom_model/llama_bi.json
+uv run python scripts/constract_llm/model/save_custom_model.py --model_name_or_path path/to/model --revision=None --custom_model_type llama --task_type mntp --output_dir ./artifacts
 ```
 
-## Configuration Files
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `model_name_or_path` | required | Hugging Face name or path of the source model |
+| `revision` | `main` | Hub revision. Set to `null` for a local path |
+| `custom_model_type` | required | `llama`, `mistral` or `qwen2` |
+| `task_type` | `mntp` | `lm` (`<Family>BiModel`), `mntp` (`<Family>BiForMNTP`) or `classification` (`<Family>BiForSequenceClassification`) |
+| `output_dir` | required | Output directory |
+| `push_to_hub` | `false` | Upload the output directory to the Hugging Face Hub |
+| `repo_id` | `null` | Hub repository. Required when `push_to_hub` is true |
+| `private` | `true` | Make the Hub repository private |
 
-Initialization examples live under `config/constract_llm/model/init_model/`:
-
-- `Llama-0.5B.json`
-- `Llama-1B.json`
-- `Llama-3B.json`
-- `ModernBERT-0.5B.json`
-- `ModernBERT-1B.json`
-- `ModernBERT-3B.json`
-- `config.json`
-
-### `save_custom_model.py`
-
-Package a fine-tuned or adapter-based model into a standard layout and optionally publish it to the Hub.
-
-**Key features**
-- Supports the custom model families defined in `src/mirei/constract_llm/model/save_custom_model.py` (`CUSTOM_MODEL_CONFIGS`).
-- Validates task type (e.g. `mntp`, `st`) and required metadata before exporting.
-- Saves the full model and tokenizer to a target directory and can push to a private/public Hub repo.
-
-**Usage**
-
-```bash
-python scripts/constract_llm/model/save_custom_model.py config/constract_llm/model/save_custom_model/llama_bi.json
-python scripts/constract_llm/model/save_custom_model.py --model_name_or_path path/to/model --custom_model_type llama_bi --task_type mntp --output_dir ./artifacts
-```
-
-Configuration examples are provided under `config/constract_llm/model/save_custom_model/`:
-
-- `llama_bi.json`
-- `llama_bi_1b.json`
-- `llama_bi_3b.json`
-- `llama_bi_en.json`
-- `llama_bi_en_1b.json`
-- `llama_bi_en_3b.json`
-- `sarashina_bi.json`
-- `sarashina_bi_1b.json`
-- `sarashina_bi_3b.json`
-
-When `push_to_hub` is enabled, remember to pass `repo_id`.
+Configs for each model are in `config/constract_llm/model/save_custom_model/`.

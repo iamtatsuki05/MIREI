@@ -2,77 +2,55 @@
 
 [English](README.md) / 日本語
 
-このディレクトリには、言語モデルの事前学習および Sentence Transformer FineTuneを起動するスクリプトが含まれています。
+言語モデルの事前学習と、Sentence Transformer の学習を行うスクリプトです。
 
-## ディレクトリ構成
+## ディレクトリ
 
-- `pt/` – 事前学習用
-  - `run_mlm.py` – Masked Language Modeling（エンコーダモデル向け）。
-  - `run_mntp.py` – Masked Next Token Prediction（LoRA 対応の因果言語モデル向け）。
-  - `run_clm.py` – Causal Language Modeling（デコーダ型モデル向け）。
-- `ft/` – Sentence Transformer FineTune
-  - `run_st.py` – Sentence-Transformers Trainer によるコントラスト学習／トリプレット学習。
-
-## 事前学習
-
-### `run_mlm.py`
-- Hugging Face Transformers の MLM パイプラインをラップ（BERT、RoBERTa、ModernBERT 等）。
-- 行単位／連結テキストの両方に対応。
-- DeepSpeed や DDP と組み合わせて使用可能。
-
-### `run_mntp.py`
-- 因果モデルに対するマスク付き次トークン予測タスクを実装。
-- マスキング戦略、LoRA ランク／ドロップアウト、早期終了などのスイッチを提供。
-- 内部的に `AutoModelForCausalLM` を利用。
-
-### `run_clm.py`
-- GPT・Llama 等のデコーダ型モデルを自己回帰目的で学習／FineTune。
-- `ModelArguments` / `DataTrainingArguments` / `TrainingArguments` を設定ファイルから読み込み。
-- ストリーミングデータセット、チェックポイント再開、パープレキシティ評価をサポート。
-
-## FineTune
-
-### `run_st.py`
-- Sentence Transformer 向け学習ループを構築し、Triplet評価や IR 評価を実行。
-- 複数サブセットの結合、ストリーミング、定数ラベル付与、分散学習に対応。
-- アンカー／ポジティブ／ネガティブ列や評価器種別など細かな設定が可能。
+- [`pt/`](pt/README_JA.md) – 事前学習。
+  - `run_mlm.py` – Masked Language Modeling（ModernBERT などのエンコーダ向け）。
+  - `run_clm.py` – Causal Language Modeling（Llama、Mistral、Qwen2.5 などのデコーダ向け）。
+  - `run_mntp.py` – 双方向化したデコーダ向けの Masked Next Token Prediction。LoRA にも対応。
+- [`ft/`](ft/README_JA.md) – Sentence Transformer の学習。
+  - `run_st.py` – `CachedMultipleNegativesRankingLoss` による対照学習。
+- `tools/`
+  - `convert_zero_checkpoint_to_universal.py` – DeepSpeed ZeRO-1/2 のチェックポイントを Universal Checkpoint に変換。
 
 ## 実行方法
 
-すべてのランチャーは [Google Fire](https://github.com/google/python-fire) を利用した CLI を公開しており、JSON/YAML/TOML の設定ファイルを受け取ります。
+`pt/` と `ft/` のスクリプトは設定ファイル（JSON/YAML/TOML）を受け取り、`--key=value` で個別に上書きできます。
 
 ```bash
-python scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
+uv run python scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
 ```
 
-マルチ GPU の場合は `uv run torchrun --standalone --nnodes 1 --nproc-per-node $NUM_GPU` をコマンド前に付けて実行してください。
+マルチ GPU では `torchrun` を使います。
+
+```bash
+uv run torchrun --standalone --nnodes 1 --nproc-per-node $NUM_GPU \
+  scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
+```
 
 ## 設定ファイル
 
-設定テンプレートは `config/constract_llm/train/` 配下に用意されています。
+- `config/constract_llm/train/pt/<model>/stage{1,2}.json` – 事前学習。詳細は [`pt/README_JA.md`](pt/README_JA.md)。
+- `config/constract_llm/train/ft/<model>/{pt,ft}.json` – WSL 段と FT 段。詳細は [`ft/README_JA.md`](ft/README_JA.md)。
+- `config/constract_llm/train/ds_config/` – DeepSpeed 設定（`ds_zero2.json`、`ds_zero2_cpu_offload.json`、`ds_zero2_tp.json`、`ds_zero3.json`、`ds_zero3_cpu_offload.json`）。
 
-- 事前学習（`pt/`）：
-  - `Llama-JP-0.5B/stage1.json`
-  - `Llama-JP-0.5B/stage2.json`
-  - `Llama-JP-3B/stage1.json`(total batch を 0.5B と統一) / `Llama-JP-3B/stage1-bs16384.json`
-  - `Llama-JP-3B/stage2.json`(total batch を 0.5B と統一) / `Llama-JP-3B/stage2-bs2048.json`
-  - `ModernBERT-JP-0.5B/stage1.json`
-  - `ModernBERT-JP-0.5B/stage2.json`
-  - `ModernBERT-JP-3B/stage1.json`(total batch を 0.5B と統一) / `ModernBERT-JP-3B/stage1-bs16384.json`
-  - `ModernBERT-JP-3B/stage2.json`(total batch を 0.5B と統一) / `ModernBERT-JP-3B/stage2-bs2048.json`
-- ファインチューニング（`ft/`）：
-  - `Sentence-Llama-Bi-JP-0.5B/pt.json`
-  - `Sentence-Llama-Bi-JP-0.5B/ft.json`
-  - `Sentence-Llama-Bi-JP-3B/pt.json`(total batch を 0.5B と統一) / `Sentence-Llama-Bi-JP-3B/pt-bs16384.json`
-  - `Sentence-Llama-Bi-JP-3B/ft.json`(total batch を 0.5B と統一) / `Sentence-Llama-Bi-JP-3B/ft-bs2048.json`
-  - `Sentence-ModernBERT-JP-0.5B/pt.json`
-  - `Sentence-ModernBERT-JP-0.5B/ft.json`
-  - `Sentence-ModernBERT-JP-3B/pt.json`(total batch を 0.5B と統一) / `Sentence-ModernBERT-JP-3B/pt-bs16384.json`
-  - `Sentence-ModernBERT-JP-3B/ft.json`(total batch を 0.5B と統一) / `Sentence-ModernBERT-JP-3B/ft-bs2048.json`
-  - `Sentence-Sarashina-Bi-0.5B/pt.json`
-  - `Sentence-Sarashina-Bi-0.5B/ft.json`
-  - `Sentence-Sarashina-Bi-JP-3B/pt.json`(total batch を 0.5B と統一) / `Sentence-Sarashina-Bi-JP-3B/pt-bs16384.json`
-  - `Sentence-Sarashina-Bi-JP-3B/ft.json`(total batch を 0.5B と統一) / `Sentence-Sarashina-Bi-JP-3B/ft-bs2048.json`
-- DeepSpeed 設定: `config/constract_llm/train/ds_config/`
+## GPU 数を変えて再開する
 
-テンプレートをコピーしてハイパーパラメータを調整し、対応するランチャーに渡してください。
+DeepSpeed は ZeRO-1/2 のチェックポイントを異なる GPU 数では再開できません。`run_mlm.py` と `run_clm.py` は Universal Checkpoint 経由の再開に対応しています。
+
+1. チェックポイントをコピーし、CPU ノードで変換します。HF Trainer のチェックポイントでは `--inject_missing_state` が必要です。
+
+   ```bash
+   cp -r /path/to/checkpoint-N /path/to/checkpoint-N-uni
+   uv run python scripts/constract_llm/train/tools/convert_zero_checkpoint_to_universal.py \
+     --input_folder  /path/to/checkpoint-N-uni/global_stepN \
+     --output_folder /path/to/checkpoint-N-uni/global_stepN_universal \
+     --inject_missing_state --num_extract_workers 2 --num_merge_workers 1
+   ```
+
+2. `universal_checkpoint_resume: true` を設定し、`resume_from_checkpoint` に `checkpoint-N-uni` を指定して 1 回だけ再開します。グローバルバッチサイズが変わらないように `gradient_accumulation_steps` を調整してください。
+3. 次に再開する前に `universal_checkpoint_resume` を外します。再開後に保存されたチェックポイントは通常の ZeRO 形式なので、フラグを残すと次の再開が失敗します。
+
+変換スクリプトは `deepspeed.checkpoint.ds_to_universal` のラッパーで、`schedule_free_radam` のオプティマイザ状態（`z`/`exp_avg_sq`）を扱えるようにパッチを当てています。独自のオプションは `--state-keys`（既定では最初のシャードから自動検出）と `--allow-untested-deepspeed`（動作確認は DeepSpeed 0.17.x）です。それ以外の引数は `ds_to_universal` にそのまま渡します。
