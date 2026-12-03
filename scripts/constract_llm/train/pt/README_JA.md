@@ -2,80 +2,52 @@
 
 [English](README.md) / 日本語
 
-このディレクトリには、言語モデルの事前学習に関連するスクリプトが含まれています。
+言語モデルの事前学習スクリプトです。Hugging Face Transformers の examples をもとにしています。設定ファイルのキーは `ModelArguments`、`DataTrainingArguments`、`TrainingArguments` に振り分けて読み込みます。
 
-## 利用可能なスクリプト
+| スクリプト | 目的関数 | 引数の定義 |
+| --- | --- | --- |
+| `run_mlm.py` | Masked Language Modeling | `src/mirei/constract_llm/train/language_model/mlm/data_class/` |
+| `run_clm.py` | Causal Language Modeling | `src/mirei/constract_llm/train/language_model/clm/data_class/` |
+| `run_mntp.py` | Masked Next Token Prediction | `src/mirei/constract_llm/train/language_model/mntp/data_class/` |
 
-- `run_mlm.py` - Masked Language Modeling（マスク言語モデリング）事前学習用スクリプト
-- `run_mntp.py` - Masked Next Token Prediction（マスク次トークン予測）事前学習用スクリプト
-- `run_clm.py` - Causal Language Modeling（自己回帰型言語モデリング）事前学習・ファインチューニング用スクリプト（GPT, GPT-2, Llama等）
-
-## Masked Language Modeling (MLM)
-
-`run_mlm.py`スクリプトは、入力のランダムなトークンをマスクし、モデルが元のトークンを予測するように訓練するMasked Language Modelingの目的関数を使用したモデルの事前学習に使用されます。
-
-### 主な機能
-
-- 様々なモデルアーキテクチャ（BERT、RoBERTaなど）をサポート
-- マスキング確率の設定が可能
-- 行単位とテキスト連結の両方の処理をサポート
-- 精度メトリクスによる評価に対応
-
-### 使用方法
+## 使い方
 
 ```bash
-python scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
+# MLM（ModernBERT）
+uv run python scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
+
+# CLM（Llama、Mistral、Qwen2.5）
+uv run python scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
+
+# マルチ GPU
+uv run torchrun --standalone --nnodes 1 --nproc-per-node $NUM_GPU \
+  scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
 ```
 
-マルチGPU学習の場合：
+`run_mntp.py` も同じ形式で実行します。MNTP 用の設定ファイルはリポジトリにありません。
 
-```bash
-uv run torchrun \
-  --standalone \
-  --nnodes 1 \
-  --nproc-per-node $NUM_GPU \
-  scripts/constract_llm/train/pt/run_mlm.py config/constract_llm/train/pt/ModernBERT-JP-0.5B/stage1.json
-```
+## `run_mlm.py` / `run_clm.py`
 
-### カスタムパラメータ
+共通のデータ関連オプション:
 
-詳細なパラメータ情報については、`src/mirei/constract_llm/train/language_model/mlm/data_class/`のデータクラスを参照してください。
+- 入力: Hub のデータセット（`dataset_name`、`dataset_config_name`）、ローカルファイル（`train_file`、`validation_file`）、トークナイズ済みデータ（`save_to_disk` した DatasetDict を `tokenized_dataset_path` で、Arrow シャードを `tokenized_{train,validation,test}_files` の glob で指定）。
+- `streaming`、`max_seq_length`、`max_train_samples`、`max_eval_samples`、`validation_split_percentage`。
+- `universal_checkpoint_resume`: DeepSpeed の Universal Checkpoint から 1 回だけ再開します。手順は [`../README_JA.md`](../README_JA.md#gpu-数を変えて再開する) を参照してください。
 
-## Masked Next Token Prediction (MNTP)
+評価では loss と perplexity を出力します。accuracy が出るのは `prediction_loss_only` が `false` のときだけです（同梱の設定はすべて `true`）。`overwrite_output_dir` を指定しない場合は、`output_dir` 内の最新チェックポイントから再開します。
 
-`run_mntp.py`スクリプトは、マスクされたトークンの次のトークンを予測するようにモデルを訓練するMasked Next Token Predictionの目的関数を使用したモデルの事前学習に使用されます。
+MLM 固有のオプションは `mlm_probability`（ModernBERT の設定では 0.3）と `line_by_line`、CLM 固有のオプションは `keep_linebreaks` です。
 
-### 主な機能
+## `run_mntp.py`
 
-- AutoModelForCausalLMアーキテクチャを使用
-- 効率的な学習のためのLoRAパラメータ設定が可能
+MLM と同じ形式のコレーターでデコーダを学習します。モデルは `AutoModelForCausalLM` で読み込むため、`config.json` の `auto_map` で `AutoModelForCausalLM` を MNTP 用クラスに対応付けておく必要があります（例: [`model/save_custom_model.py`](../../model/README_JA.md) を `task_type: mntp` で実行して保存した `LlamaBiForMNTP`）。
 
-### 使用方法
+`CustomArguments` のオプション:
 
-```bash
-python scripts/constract_llm/train/pt/run_mntp.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
-```
-
-マルチGPU学習の場合：
-
-```bash
-uv run torchrun \
-  --standalone \
-  --nnodes 1 \
-  --nproc-per-node $NUM_GPU \
-  scripts/constract_llm/train/pt/run_mntp.py config/constract_llm/train/pt/Llama-JP-0.5B/stage1.json
-```
-
-### カスタムパラメータ
-
-- `mask_token_type`: マスキングに使用するトークンのタイプ（'blank'、'eos'、または'mask'）
-- `data_collator_type`: 使用するデータコレーターのタイプ（'default'または'all_mask'）
-- `lora`: LoRAを使用するかどうか
-- `lora_r`: LoRA行列のランク
-- `lora_dropout`: LoRA層のドロップアウト確率
-- `stop_after_n_steps`: 学習を停止するステップ数
-
-詳細なパラメータ情報については、`src/mirei/constract_llm/train/language_model/mntp/data_class/`のデータクラスを参照してください。
+- `mask_token_type`（既定 `blank`）: トークナイザーにマスクトークンがない場合に使うトークン。`blank` は `_`、`eos` は EOS トークン、`mask` は `<mask>` を追加して使います。
+- `data_collator_type`（既定 `default`）: `default` または `all_mask`。
+- `lora`（既定 `False`）、`lora_r`（既定 `8`。`lora_alpha` は `2 * lora_r`）、`lora_dropout`（既定 `0.05`）。
+- `stop_after_n_steps`（既定 `100000000`）: 指定したステップ数で学習を止めます。
 
 ## Sequence Packing（文書境界を守る packing）
 
@@ -101,56 +73,13 @@ torch 2.6 以降）が `position_ids` の折り返しからブロック対角マ
 
 ## 設定ファイル
 
-事前学習の設定ファイルは`config/constract_llm/train/pt/`に格納されています：
+設定は `config/constract_llm/train/pt/` 配下にあり、すべて `ds_config/ds_zero2.json` を使います。
 
-- `Llama-JP-0.5B/stage1.json` - Llama-JP-0.5Bのステージ1事前学習の設定
-- `Llama-JP-0.5B/stage2.json` - Llama-JP-0.5Bのステージ2事前学習の設定
-- `Llama-EN-0.5B/stage1.json` - Llama-0.5Bの英語ステージ1事前学習の設定
-- `Llama-EN-0.5B/stage2.json` - Llama-0.5Bの英語ステージ2事前学習の設定
-- `Llama-JP-1B/stage1.json`(total batch を 0.5B と統一) / `Llama-JP-1B/stage1-bs8192.json` / `Llama-JP-1B/stage2.json`(total batch を 0.5B と統一) / `Llama-JP-1B/stage2-bs1024.json` - Llama-1Bの日本語中間スケール実験設定
-- `Llama-EN-1B/stage1.json`(total batch を 0.5B と統一) / `Llama-EN-1B/stage1-bs8192.json` / `Llama-EN-1B/stage2.json`(total batch を 0.5B と統一) / `Llama-EN-1B/stage2-bs1024.json` - Llama-1Bの英語中間スケール実験設定
-- `Llama-JP-3B/stage1.json`(total batch を 0.5B と統一) / `Llama-JP-3B/stage1-bs16384.json` / `Llama-JP-3B/stage2.json`(total batch を 0.5B と統一) / `Llama-JP-3B/stage2-bs2048.json` - Llama-3Bの日本語スケール実験設定
-- `Llama-EN-3B/stage1.json`(total batch を 0.5B と統一) / `Llama-EN-3B/stage1-bs16384.json` / `Llama-EN-3B/stage2.json`(total batch を 0.5B と統一) / `Llama-EN-3B/stage2-bs2048.json` - Llama-3Bの英語スケール実験設定
-- `ModernBERT-JP-0.5B/stage1.json` - ModernBERT-JP-0.5Bのステージ1事前学習の設定
-- `ModernBERT-JP-0.5B/stage2.json` - ModernBERT-JP-0.5Bのステージ2事前学習の設定
-- `ModernBERT-EN-0.5B/stage1.json` - ModernBERT-0.5Bの英語ステージ1事前学習の設定
-- `ModernBERT-EN-0.5B/stage2.json` - ModernBERT-0.5Bの英語ステージ2事前学習の設定
-- `ModernBERT-JP-1B/stage1.json`(total batch を 0.5B と統一) / `ModernBERT-JP-1B/stage1-bs8192.json` / `ModernBERT-JP-1B/stage2.json`(total batch を 0.5B と統一) / `ModernBERT-JP-1B/stage2-bs1024.json` - ModernBERT-1Bの日本語中間スケール実験設定
-- `ModernBERT-EN-1B/stage1.json`(total batch を 0.5B と統一) / `ModernBERT-EN-1B/stage1-bs8192.json` / `ModernBERT-EN-1B/stage2.json`(total batch を 0.5B と統一) / `ModernBERT-EN-1B/stage2-bs1024.json` - ModernBERT-1Bの英語中間スケール実験設定
-- `ModernBERT-JP-3B/stage1.json`(total batch を 0.5B と統一) / `ModernBERT-JP-3B/stage1-bs16384.json` / `ModernBERT-JP-3B/stage2.json`(total batch を 0.5B と統一) / `ModernBERT-JP-3B/stage2-bs2048.json` - ModernBERT-3Bの日本語スケール実験設定
-- `ModernBERT-EN-3B/stage1.json`(total batch を 0.5B と統一) / `ModernBERT-EN-3B/stage1-bs16384.json` / `ModernBERT-EN-3B/stage2.json`(total batch を 0.5B と統一) / `ModernBERT-EN-3B/stage2-bs2048.json` - ModernBERT-3Bの英語スケール実験設定
+| ディレクトリ | スクリプト |
+| --- | --- |
+| `ModernBERT-{JP,EN}-{0.5B,1B,3B}/` | `run_mlm.py` |
+| `Llama-{JP,EN}-{0.5B,1B,3B}/` | `run_clm.py` |
+| `Mistral-EN-0.5B/` | `run_clm.py` |
+| `Qwen2.5-Scratch-EN-0.5B/` | `run_clm.py` |
 
-
-## Causal Language Modeling (CLM)
-
-`run_clm.py`スクリプトは、Causal Language Modeling（自己回帰型言語モデリング）の目的関数を用いたモデルの事前学習・ファインチューニングに使用します。
-これは、GPT、GPT-2、Llamaなどのデコーダ型アーキテクチャに適しています。モデルは系列内の次のトークンを逐次予測するように訓練されます。
-
-### 主な機能
-
-- HuggingFaceの`AutoModelForCausalLM`および互換アーキテクチャをサポート
-- 柔軟なデータセット読み込み（ローカルファイル・HuggingFace Datasets両対応）
-- JSON設定ファイル（ModelArguments, DataTrainingArguments, TrainingArguments）による柔軟な設定
-- `torchrun`による分散・マルチGPU学習に対応
-- パープレキシティ・精度による評価
-- チェックポイントからの再開学習
-
-### 使用方法
-
-```bash
-python scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/YourCLMConfig/stage2.json
-```
-
-マルチGPU学習の場合：
-
-```bash
-uv run torchrun \
-  --standalone \
-  --nnodes 1 \
-  --nproc-per-node $NUM_GPU \
-  scripts/constract_llm/train/pt/run_clm.py config/constract_llm/train/pt/YourCLMConfig/stage2.json
-```
-
-### カスタムパラメータ
-
-詳細なパラメータ情報については、`src/mirei/constract_llm/train/language_model/clm/data_class/`のデータクラスを参照してください。
+各ディレクトリに `stage1.json` と `stage2.json` があり、ステージ 2 はステージ 1 のモデルから学習を始めます。1B と 3B にはバッチサイズ違いの設定もあります。`stage1.json` / `stage2.json` は total batch を 0.5B と揃えた設定で、`stage1-bs8192.json` / `stage2-bs1024.json`（1B）と `stage1-bs16384.json` / `stage2-bs2048.json`（3B）はファイル名の数値まで total batch を大きくした設定です。

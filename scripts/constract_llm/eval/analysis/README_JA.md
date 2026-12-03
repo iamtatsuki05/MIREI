@@ -1,9 +1,10 @@
 # 埋め込み幾何・attention 解析スクリプト(学習なしの追加分析)
 
-MIREI 論文(encoder vs decoder の文埋め込み比較)の追加分析用コードです。学習は一切行わず、
-学習済みモデル・学習途中の checkpoint を推論だけで解析します。狙いは「なぜ・どのように
-事前学習済み decoder が適応で伸びるのか」を、attention と埋め込み空間の両面から機構的に
-説明する材料を得ることです。
+[English](README.md) / 日本語
+
+MIREI 論文(encoder vs decoder の文埋め込み比較)の追加分析用コードです。学習は行わず、
+学習済みモデルと学習途中の checkpoint を推論だけで解析します。事前学習済み decoder が
+適応でなぜ・どのように伸びるのかを、attention と埋め込み空間の両面から説明する材料を得るのが目的です。
 
 ## 何を測るか
 
@@ -28,13 +29,13 @@ MIREI 論文(encoder vs decoder の文埋め込み比較)の追加分析用コ�
 | `scripts/constract_llm/eval/analysis/run_geometry_analysis.py` | CLI 本体。pydantic Config + `load_cli_config` + fire(既存 `eval/isotropic/eval.py` と同じ構成) |
 | `src/mirei/constract_llm/eval/analysis/metrics.py` | 指標の純関数群(torch/numpy のみ、モデル・IO 非依存) |
 | `src/mirei/constract_llm/eval/analysis/loader.py` | モデルロード。ローカル dir に `modules.json` があれば SentenceTransformer 経由、なければ `AutoModel`(`trust_remote_code=True`)。attention 取得のため `attn_implementation='eager'` を強制 |
-| `tests/mirei/constract_llm/eval/analysis/test_metrics.py` | 合成テンソルの単体テスト 14 件(causal で backward≈0、一様分布で entropy≈1、rank-1 で RankMe≈1 など) |
+| `tests/mirei/constract_llm/eval/analysis/test_metrics.py` | 合成テンソルの単体テスト 15 件(causal で backward≈0、一様分布で entropy≈1、rank-1 で RankMe≈1 など) |
 | `scripts/constract_llm/eval/analysis/aggregate_results.py` | 全点の `analysis.json` を `aggregate/{scalars,layers}.tsv` へ集計。欠損点・解析不能名・期待点数不一致は既定で例外(`--allow_partial=True` でのみ部分集計) |
 | `scripts/constract_llm/eval/analysis/compute_pairwise_cka.py` | final/base 点の `layer_embeddings.npz` から層別 linear CKA と最終層 mutual kNN 重複(既定 `--knn_num_points=1000`、TSV に列として記録)を計算し `aggregate/cka.tsv` へ出力(比較ペアはスクリプト内 `PAIRS` 定数)。ペアの npz 欠損は既定で例外(`--allow_partial=True` でのみ許容) |
 | `tests/mirei/constract_llm/eval/analysis/test_bidirectional_mask.py` | 4D mask 経路の回帰テスト(tiny LlamaBiModel を CPU 構築) |
 | `config/constract_llm/eval/analysis/example.json` | 実行例 config |
 
-## 重要な設計判断(レビューで特に見てほしい点)
+## 設計上の判断
 
 1. **Llama 系 Bi decoder への 4D mask 明示渡し**(`metrics.bidirectional_forward_mask` /
    `metrics.build_model_inputs`、適用判定は `loader.load_backbone`)。
@@ -57,6 +58,8 @@ MIREI 論文(encoder vs decoder の文埋め込み比較)の追加分析用コ�
    本解析は層別計算の都合上 **正例ペアのアンカー側(2,000 文)** で計算します。式は同一ですが
    対象文集合が異なるため、**本解析の uniformity を論文図5/6 の絶対値と直接比較しないでください**
    (解析内の checkpoint 間・モデル間比較は同一条件です)。alignment は両者とも正例ペアで同一定義。
+   `geometry_source=wiki` を指定すると、geometry・attention・dump の対象文が wiki 由来の random pairs に
+   切り替わり、alignment も random pair 間の距離を測る値になります。
    STS は EN: GLUE stsb validation、JA: JGLUE JSTS validation の先頭 1,500 ペア。
    attention と位置寄与は 32 文 × 最大 128 トークン。
 4. **非有限値は例外で fail**(`_assert_finite`)。黙って NaN を書き出しません。
@@ -64,23 +67,30 @@ MIREI 論文(encoder vs decoder の文埋め込み比較)の追加分析用コ�
 ## 使い方
 
 ```bash
-python scripts/constract_llm/eval/analysis/run_geometry_analysis.py \
+uv run python scripts/constract_llm/eval/analysis/run_geometry_analysis.py \
   --config_file_path=config/constract_llm/eval/analysis/example.json
 
 # 引数上書きの例(checkpoint を直接指定)
-python scripts/constract_llm/eval/analysis/run_geometry_analysis.py \
+uv run python scripts/constract_llm/eval/analysis/run_geometry_analysis.py \
   --output_dir=output/ \
   --model_name_or_path=/path/to/run/checkpoint-100 \
   --language=ja \
   --dump_layer_embeddings=True
 ```
 
+主な設定キー(既定値は `run_geometry_analysis.py` の `CLIConfig` を参照):
+
+- `language`(`ja` / `en`、必須)、`geometry_source`(`pairs` / `wiki`、既定 `pairs`)
+- `num_examples`(既定 2000)、`num_attention_examples`(既定 32)、`attention_max_tokens`(既定 128)、`sts_max_pairs`(既定 1500)
+- `with_attention`、`with_layer_sts`、`with_kill_test`(既定はいずれも `True`)
+- `dump_layer_embeddings`(`layer_embeddings.npz`)、`dump_sts_pair_cos`(pooling 変種ごとの STS ペア cos を `sts_pair_cos.npz` に保存)、`dump_attention_per_sentence`(文ごと・層ごとの attention 要約を `analysis.json` に追加。信頼区間の計算用)。既定はいずれも `False`
+
 bf16 + eager で GPU 1 枚(A100 で 1 点あたり 2〜6 分)。全点の実行後は CPU のみで集計できます。
 
 ```bash
-python scripts/constract_llm/eval/analysis/aggregate_results.py \
+uv run python scripts/constract_llm/eval/analysis/aggregate_results.py \
   --results_root=/path/to/geometry-analysis/<ts> --expected_points=375
-python scripts/constract_llm/eval/analysis/compute_pairwise_cka.py \
+uv run python scripts/constract_llm/eval/analysis/compute_pairwise_cka.py \
   --results_root=/path/to/geometry-analysis/<ts>
 ```
 
@@ -111,13 +121,13 @@ CKA は比較前に、両点の `analysis.json` の設定(language / num_example
 
 ## 検証状況
 
-- 単体テスト **17 件** pass(指標の純関数 14 件 + 4D mask 経路の回帰テスト 3 件。後者は
+- 単体テスト pass(指標の純関数 + 4D mask 経路の回帰テスト 3 件。後者は
   tiny `LlamaBiModel` を CPU 構築し「eager + 2D mask では未来への注意質量が厳密 0 /
   4D mask で正」を直接検証)。ruff check / format 済み。フェイクモデルの end-to-end 実行で
   JSON 全セクションを確認。
 - クラスタ smoke(縮小サンプル)で encoder final・Bi decoder checkpoint・Bi base の 3 点を実行し、
   期待方向(encoder: backward≈0.45、Bi 修正後: backward>0、base の STS が低い)を確認。
-  本文中の修正前後の数値(backward 0.000→0.52、STS 0.45→0.77)は smoke job 536384(修正前)/
+  修正前後の数値(backward 0.000→0.52、STS 0.45→0.77)は smoke job 536384(修正前)/
   536410(修正後)の実行時観測で、修正前の出力 artifact は削除済みのため再構成できません。
   修正の効果自体は上記回帰テストで再現可能な形で担保しています。
 - 既知の制約: 単一 seed・単一データ条件。attention は 32 文のサンプル推定。

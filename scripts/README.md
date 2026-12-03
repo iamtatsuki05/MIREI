@@ -2,34 +2,39 @@
 
 English / [日本語](README_JA.md)
 
-This folder collects automation entry points for the text embedding project. Most scripts wrap functionality from `src/mirei` so that datasets, models, tokenizers, and evaluation jobs can be launched from the command line.
+Command-line entry points for the project. Most scripts are thin wrappers around `src/mirei`.
 
-## Directory Overview
+## Directories
 
-- `constract_llm/` – Workflow utilities for building, training, packaging, and evaluating language models.
-  - `dataset/` – Cleansing, preprocessing, splitting, and hard negative mining helpers.
-  - `tokenizer/` – Commands for training new tokenizers or extending and merging existing ones.
-  - `model/` – Tools to initialise base checkpoints or export customised bundles for downstream tasks.
-  - `train/` – Launch scripts for language-model pre-training (`pt/`) and Sentence Transformer fine-tuning (`ft/`).
-  - `eval/` – Evaluation helpers (embedding benchmarks, isotropy metrics, JMTEB runner, JGLUE wrapper).
+- [`constract_llm/`](constract_llm/README.md) – Build, train, and evaluate language models and sentence embedding models.
+  - [`dataset/`](constract_llm/dataset/README.md) – Cleansing, preprocessing, splitting, hard negative mining, and English embedding data preparation.
+  - [`tokenizer/`](constract_llm/tokenizer/README.md) – Train, merge, and extend tokenizers.
+  - [`model/`](constract_llm/model/README.md) – Initialise models and save custom (bidirectional) models.
+  - [`train/`](constract_llm/train/README.md) – Pre-training (`pt/`), Sentence Transformer training (`ft/`), and checkpoint tools (`tools/`).
+  - [`eval/`](constract_llm/eval/README.md) – Downstream fine-tuning evaluation, MTEB/JMTEB, embedding speed benchmark, isotropy, and geometry analysis.
 
-## Common Usage Pattern
+## Running a script
 
-Every script exposes a [Google Fire](https://github.com/google/python-fire) command. Configuration is usually loaded from `config/constract_llm/...` files (JSON, YAML, TOML) and individual values can be overridden through CLI arguments.
+Python scripts use [Google Fire](https://github.com/google/python-fire). Pass a config file (JSON, YAML, or TOML) and override individual keys with `--key=value`:
 
 ```bash
-python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json
-python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json --do_deduplicate=False
+uv run python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json
+uv run python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json --do_deduplicate=False
 ```
 
-## Configuration File Locations
+Values passed on the command line take precedence over the file. Exceptions:
 
-Representative configuration directories:
+- `train/tools/convert_zero_checkpoint_to_universal.py` uses argparse, and `eval/ft/run_jmteb.sh` is a shell script.
+- `eval/analysis/aggregate_results.py` and `compute_pairwise_cka.py` take only command-line arguments, no config file.
+- `dataset/hard_negative_mine/hard_negative_mine.py` and `eval/isotropic/eval.py` need a subcommand before the config file.
+- `model/save_custom_model.py` also runs with command-line arguments only.
 
-- `config/constract_llm/dataset/` – cleanse, preprocess, split jobs.
-- `config/constract_llm/tokenizer/` – training, SentencePiece merging, token addition.
-- `config/constract_llm/model/` – model initialisation and custom package export.
-- `config/constract_llm/train/` – pre-training (`pt/`), fine-tuning (`ft/`), and DeepSpeed configs.
-- `config/constract_llm/eval/` – isotropy evaluation samples and task-specific configs.
+## Config files
 
-Copy or adapt these templates before executing the corresponding scripts.
+Configs live under `config/constract_llm/`, mirroring the script layout:
+
+- `dataset/` – `cleanse/`, `preprocess/`, `split/`, `prepare_english_embedding_data/`
+- `tokenizer/` – `train_tokenizer/`, `merge_spm/`, `add_tokens/`
+- `model/` – `init_model/`, `save_custom_model/`, `settings/`
+- `train/` – `pt/` (pre-training), `ft/` (Sentence Transformer training), `ds_config/` (DeepSpeed)
+- `eval/` – `pt/` (`glue/`, `qa/`, `isotropic/`), `ft/` (`mteb/`, `isotropic/`, `bench_sbert/`), `analysis/`

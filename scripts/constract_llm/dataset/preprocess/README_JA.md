@@ -2,48 +2,36 @@
 
 [English](README.md) / 日本語
 
-このディレクトリには、データセットの前処理を行うスクリプトが含まれています。
+`preprocess.py` は、テキストフィールドに Unicode の NFKC 正規化を適用し、連続する空白を半角スペース1つにまとめます。文字列以外の値は変更しません。
 
-## 概要
-
-`preprocess.py`スクリプトは、データセットに対して基本的な前処理を適用し、後続の処理ステップのために準備します。
-
-## 機能
-
-- 指定されたテキストフィールドに対して前処理を適用
-- 入力はローカルファイルまたはHugging Faceデータセット名
-- 処理済みデータを指定されたディレクトリに保存
-
-## 使用方法
+## 使い方
 
 ```bash
-python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json
+uv run python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json
 ```
 
-コマンドライン引数を使用して設定ファイルの値を上書きすることも可能です：
+設定ファイルの値はコマンドライン引数で上書きできます。
 
 ```bash
-python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json --text_fields='["content"]'
+uv run python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json --text_fields='["text"]'
 ```
+
+入力はローカルの JSON ファイルまたは Hugging Face データセット名で、Hugging Face データセットの場合は `train` 分割（`train` がなければ最初の分割）だけを読み込みます。結果の保存先は `output_dir/preprocessed.json` です。
 
 ## 設定ファイル
 
-設定ファイルは`config/constract_llm/dataset/preprocess/config.json`にあります。
-
-### 設定例
+設定例: `config/constract_llm/dataset/preprocess/config.json`
 
 ```json
 {
-    "input_name_or_path": "imdb",
-    "output_dir": "./data/misc/json",
-    "text_fields": ["text", "label"]
+  "input_name_or_path": "imdb",
+  "output_dir": "data/misc/json",
+  "text_fields": ["text", "label"]
 }
 ```
 
-### パラメータ説明
-
-| パラメータ | 説明 |
-|------------|------|
-| `input_name_or_path` | 入力データセットのパス。ローカルファイルまたはHugging Faceデータセット名 |
-| `output_dir` | 処理済みデータを保存するディレクトリ |
-| `text_fields` | 処理するテキストフィールドのリスト。指定されない場合は全てのフィールドが処理される |
+| パラメータ | 既定値 | 説明 |
+| --- | --- | --- |
+| `input_name_or_path` | 必須 | ローカルの JSON ファイルまたは Hugging Face データセット名 |
+| `output_dir` | 必須 | 出力先ディレクトリ |
+| `text_fields` | `[]` | 正規化するフィールド。空リストの場合はどのフィールドも変更しない |

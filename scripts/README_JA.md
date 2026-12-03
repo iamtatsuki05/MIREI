@@ -2,34 +2,39 @@
 
 [English](README.md) / 日本語
 
-このフォルダには Text Embedding プロジェクトの自動化エントリーポイントがまとまっています。各スクリプトは `src/mirei` 以下の機能をラップし、データセット処理からモデル・トークナイザーの操作、評価ジョブまでコマンドラインで実行できます。
+プロジェクトのコマンドラインエントリーポイントです。ほとんどのスクリプトは `src/mirei` の機能を呼び出す薄いラッパーです。
 
-## ディレクトリ概要
+## ディレクトリ
 
-- `constract_llm/` – 言語モデルの構築・学習・パッケージ化・評価を支援するワークフロー用ユーティリティ。
-  - `dataset/` – クレンジング、前処理、分割、ハードネガティブマイニングの補助スクリプト。
-  - `tokenizer/` – 新規トークナイザーの学習や既存トークナイザーの拡張・マージ用コマンド。
-  - `model/` – ベースモデルの初期化やタスク特化バンドルのエクスポート用ツール。
-  - `train/` – 言語モデル事前学習（`pt/`）と Sentence Transformer FineTune（`ft/`）の起動スクリプト。
-  - `eval/` – 埋め込みベンチマーク、等方性指標、JMTEB ランナー、JGLUE ラッパー等の評価補助。
+- [`constract_llm/`](constract_llm/README_JA.md) – 言語モデルと文埋め込みモデルの構築・学習・評価。
+  - [`dataset/`](constract_llm/dataset/README_JA.md) – クレンジング、前処理、分割、ハードネガティブマイニング、英語埋め込みデータの準備。
+  - [`tokenizer/`](constract_llm/tokenizer/README_JA.md) – トークナイザーの学習・マージ・拡張。
+  - [`model/`](constract_llm/model/README_JA.md) – モデルの初期化と、カスタム（双方向化）モデルの保存。
+  - [`train/`](constract_llm/train/README_JA.md) – 事前学習（`pt/`）、Sentence Transformer の学習（`ft/`）、チェックポイント用ツール（`tools/`）。
+  - [`eval/`](constract_llm/eval/README_JA.md) – 下流タスクの FT 評価、MTEB/JMTEB、埋め込み速度ベンチマーク、等方性、埋め込み幾何の解析。
 
-## 共通の利用パターン
+## 実行方法
 
-全てのスクリプトは [Google Fire](https://github.com/google/python-fire) を用いたコマンドを公開しています。設定は通常 `config/constract_llm/...` に置いた JSON/YAML/TOML から読み込み、CLI 引数で個別の値を上書きできます。
+Python スクリプトは [Google Fire](https://github.com/google/python-fire) で実装しています。設定ファイル（JSON/YAML/TOML）を渡し、個別の値は `--key=value` で上書きします。
 
 ```bash
-python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json
-python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json --do_deduplicate=False
+uv run python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json
+uv run python scripts/constract_llm/dataset/cleanse/cleanse.py config/constract_llm/dataset/cleanse/config.json --do_deduplicate=False
 ```
 
-## 設定ファイルの場所
+コマンドラインで渡した値が設定ファイルより優先されます。例外は次のとおりです。
 
-主な設定ディレクトリ：
+- `train/tools/convert_zero_checkpoint_to_universal.py` は argparse を使い、`eval/ft/run_jmteb.sh` はシェルスクリプトです。
+- `eval/analysis/aggregate_results.py` と `compute_pairwise_cka.py` は設定ファイルを取らず、コマンドライン引数だけで動きます。
+- `dataset/hard_negative_mine/hard_negative_mine.py` と `eval/isotropic/eval.py` は、設定ファイルの前にサブコマンドが必要です。
+- `model/save_custom_model.py` はコマンドライン引数だけでも動きます。
 
-- `config/constract_llm/dataset/` – クレンジング、前処理、分割ジョブ。
-- `config/constract_llm/tokenizer/` – 学習、SentencePieceマージ、トークン追加。
-- `config/constract_llm/model/` – モデル初期化とカスタムパッケージ出力。
-- `config/constract_llm/train/` – 事前学習（`pt/`）、FineTune（`ft/`）、DeepSpeed 設定。
-- `config/constract_llm/eval/` – 等方性評価のサンプルやタスク別設定。
+## 設定ファイル
 
-実行前にこれらのテンプレートをコピーし、プロジェクトに合わせて調整してください。
+設定は `config/constract_llm/` 配下にあり、スクリプトと同じ構成です。
+
+- `dataset/` – `cleanse/`、`preprocess/`、`split/`、`prepare_english_embedding_data/`
+- `tokenizer/` – `train_tokenizer/`、`merge_spm/`、`add_tokens/`
+- `model/` – `init_model/`、`save_custom_model/`、`settings/`
+- `train/` – `pt/`（事前学習）、`ft/`（Sentence Transformer の学習）、`ds_config/`（DeepSpeed）
+- `eval/` – `pt/`（`glue/`、`qa/`、`isotropic/`）、`ft/`（`mteb/`、`isotropic/`、`bench_sbert/`）、`analysis/`
