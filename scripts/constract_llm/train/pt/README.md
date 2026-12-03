@@ -49,6 +49,22 @@ Options in `CustomArguments`:
 - `lora` (default `False`), `lora_r` (default `8`; `lora_alpha` is `2 * lora_r`), `lora_dropout` (default `0.05`).
 - `stop_after_n_steps` (default `100000000`): stop training after this many steps.
 
+## Sequence packing
+
+`run_mlm.py` and `run_clm.py` share the packing options implemented in `src/mirei/constract_llm/train/language_model/packing.py`. Packing keeps document boundaries, so attention never crosses a document: results match per-document training, and GPU utilisation goes up for short documents.
+
+| Parameter | Default | Description |
+|---|---|---|
+| `packing` | `false` | Pack several documents into one row (`trl.data_utils.pack_dataset`). MLM requires `line_by_line: true`. |
+| `packing_strategy` | `bfd` | `bfd` keeps documents whole (best-fit decreasing; documents longer than the row are truncated). `wrapped` concatenates and chunks like `group_texts`, with no boundaries. |
+| `packing_seq_length` | `max_seq_length` | Row length in tokens. |
+| `packing_encoder_mode` (MLM) | `auto` | `unpad`: rows are split back into documents and ModernBERT re-packs them with `cu_seqlens` (true packing with `flash_attention_2`). `mask`: 3D block-diagonal attention mask and per-document `position_ids` for BERT-style encoders. `auto` picks `unpad` for ModernBERT and `mask` otherwise. |
+| `packing_mask_document_starts` (CLM) | `true` | Exclude the first token of every document from the causal LM loss. |
+
+Decoders receive per-document `position_ids` and the FlashAttention varlen kwargs (`cu_seq_lens_q/k`, `max_length_q/k`), and no `attention_mask`. `flash_attention_2` uses the varlen kwargs directly. `sdpa` / `eager` rely on transformers (>= 4.53, torch >= 2.6) building the block-diagonal mask from the `position_ids` restarts, which requires `use_cache=false`; the script sets it, and it stays in the saved `config.json`, so re-enable it for generation. Older libraries are rejected at start-up instead of silently training without boundaries. `wrapped` does no boundary handling.
+
+With packing, a batch counts packed rows, so a micro-batch holds about `per_device_train_batch_size x packing_seq_length` tokens. `packing_seq_length` must not exceed `max_seq_length`, and MLM packing cannot be combined with `pad_to_max_length`.
+
 ## Configs
 
 All configs are under `config/constract_llm/train/pt/` and use `ds_config/ds_zero2.json`.
