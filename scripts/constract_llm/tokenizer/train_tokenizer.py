@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import fire
-from pydantic import BaseModel, Field, PositiveInt, conint
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, conint
 
 from mirei.common.utils.cli_utils import load_cli_config
 from mirei.common.utils.file.json import load_json
@@ -10,6 +10,8 @@ from mirei.constract_llm.tokenizer.train_tokenizer import train_tokenizer
 
 
 class CLIConfig(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+
     dataset_name_or_path: str = Field(..., description="HF dataset identifier, e.g. 'wikipedia'")
     dataset_config: str | None = Field(None, description='Optional dataset config name')
     split: str = Field('train', description="Split to use, e.g. 'train'")

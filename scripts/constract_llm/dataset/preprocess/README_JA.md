@@ -34,4 +34,4 @@ uv run python scripts/constract_llm/dataset/preprocess/preprocess.py config/cons
 | --- | --- | --- |
 | `input_name_or_path` | 必須 | ローカルの JSON ファイルまたは Hugging Face データセット名 |
 | `output_dir` | 必須 | 出力先ディレクトリ |
-| `text_fields` | `[]` | 正規化するフィールド。空リストの場合はどのフィールドも変更しない |
+| `text_fields` | `None` | 正規化するフィールド。指定しない場合は文字列のフィールドをすべて正規化する |

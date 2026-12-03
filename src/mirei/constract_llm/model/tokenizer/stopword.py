@@ -1,7 +1,6 @@
-import requests
-
-
 def load_stopwords(url: str) -> list[str]:
+    import requests
+
     resp = requests.get(url)
     return [line for line in resp.text.splitlines() if line]
 
