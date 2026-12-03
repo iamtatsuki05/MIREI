@@ -5,7 +5,7 @@ hard_negative_mine.py
 
 Usage Examples
 
-1. Mining hard negatives (default):
+1. Mining hard negatives:
 
 Create a `config.json`:
 ```json
@@ -33,26 +33,12 @@ Create a `config.json`:
 ```
 Run mining:
 ```bash
-python hard_negative_mine.py config.json
+python hard_negative_mine.py mine config.json
 ```
 
-2. Direct CLI args (mining):
+2. Override config values on the command line:
 ```bash
-python hard_negative_mine.py \
-  --dataset_name_or_path ms_marco \
-  --output_dir ./outputs \
-  --split train \
-  --text_field doc_text \
-  --query_field query \
-  --positive_field doc_id \
-  --num_samples 100 \
-  --num_negatives 5 \
-  --tokenizer.type sudachi \
-  --tokenizer.sudachi_mode C \
-  --tokenizer.sudachi_dict core \
-  --tokenizer.stopwords '["の","に","は","を"]' \
-  --tokenizer.pos_filter '["名詞","動詞"]' \
-  --embedder.type bm25s
+python hard_negative_mine.py mine config.json --num_negatives 10
 ```
 
 3. Training only:
@@ -236,4 +222,4 @@ def mine(config_path: Path | str, **kwargs: Any) -> None:
 
 
 if __name__ == '__main__':
-    fire.Fire({'': mine, 'train': train, 'mine': mine})
+    fire.Fire({'train': train, 'mine': mine})
