@@ -48,7 +48,7 @@ dependencies = [
     "torch==2.8.0+cu128; sys_platform == 'linux' and platform_machine == 'x86_64'",
     "torch==2.8.0; sys_platform == 'darwin' or (sys_platform == 'linux' and platform_machine == 'aarch64')",
     "haystack>=0.42",
-    "gensim>=4.3.2",
+    "gensim>=4.4.0",
     "hatchling>=1.27.0",
     "editables>=0.5",
     "wheel>=0.45.1",
