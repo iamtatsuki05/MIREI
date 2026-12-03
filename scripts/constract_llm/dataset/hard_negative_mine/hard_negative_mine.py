@@ -73,13 +73,12 @@ from tqdm.auto import tqdm
 from mirei.common.utils.cli_utils import load_cli_config
 from mirei.common.utils.file.json import load_json, save_as_indented_json
 from mirei.constract_llm.model.embedder.model.base import BaseEmbedder
-from mirei.constract_llm.model.embedder.model.bm25 import GensimBM25Model
 from mirei.constract_llm.model.embedder.model.bm25_s import BM25SModel
 from mirei.constract_llm.model.embedder.model.tfidf import GensimTfidfModel
 from mirei.constract_llm.model.hard_negative_miner import HardNegativeMiner
 from mirei.constract_llm.model.tokenizer.base import BaseTokenizer
 from mirei.constract_llm.model.tokenizer.mecab import MeCabTokenizer
-from mirei.constract_llm.model.tokenizer.stopwords import STOPWORDS
+from mirei.constract_llm.model.tokenizer.stopword import STOPWORDS
 from mirei.constract_llm.model.tokenizer.sudachi import SudachiTokenizer
 
 logging.basicConfig(level=logging.INFO)
@@ -144,14 +143,10 @@ def initialize_embedder(cfg: EmbedderConfig) -> tuple[BaseEmbedder, bool]:
         logger.info(f"Loading pretrained '{cfg.type}' from {path}")
         if cfg.type == 'bm25s':
             return BM25SModel.load(path, load_corpus=True), False
-        if cfg.type == 'gensim_bm25':
-            return GensimBM25Model.load(path), False
         return GensimTfidfModel.load(path), False
     # new model
     if cfg.type == 'bm25s':
         return BM25SModel(corpus=None), True
-    if cfg.type == 'gensim_bm25':
-        return GensimBM25Model(), True
     return GensimTfidfModel(), True
 
 

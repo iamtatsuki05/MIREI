@@ -34,4 +34,4 @@ Example: `config/constract_llm/dataset/preprocess/config.json`
 | --- | --- | --- |
 | `input_name_or_path` | required | Local JSON file or Hugging Face dataset name |
 | `output_dir` | required | Output directory |
-| `text_fields` | `[]` | Fields to normalize. With an empty list, no field is changed |
+| `text_fields` | `None` | Fields to normalize. When omitted, every string field is normalized |
