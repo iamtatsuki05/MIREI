@@ -108,10 +108,10 @@ CKA は比較前に、両点の `analysis.json` の設定(language / num_example
   `Sentence-X-PT` と FT 段 `Sentence-X` を別 run と数える、100 step 刻み)+ run 最終 **24**
   (checkpoint 非保存で最終モデルのみの JP 0.5B 系 6 run を含む)+ 双方向化前 base **12**
   (10 モデル、sarashina2.2-Bi は EN/JA 両言語で測定)。
-  manifest(`points.tsv`)と sha 検証付き sbatch は
-  `pine11:/cl/work16/tatsuki-o/jobs/mirei-geo-20260727/runs/20260727-013310-r1/`。
+  manifest(`points.tsv`)と sha 検証付き sbatch は、クラスタ上のジョブ
+  `mirei-geo-20260727` の run ディレクトリ `runs/20260727-013310-r1/` にある(リポジトリには含めていない)。
 - **375/375 点 COMPLETED**。出力は
-  `/cl/work16/tatsuki-o/data/outputs/mirei-eval/geometry-analysis/20260727-013310/<point>/analysis.json`、
+  `<出力ルート>/mirei-eval/geometry-analysis/20260727-013310/<point>/analysis.json`、
   集計は同 `aggregate/{scalars,layers,cka}.tsv`。
 - 実行中に対処した問題:
   - `Sentence-Sarashina-Bi-{EN,JP}-1B-PT` の run root `model.safetensors` が破損

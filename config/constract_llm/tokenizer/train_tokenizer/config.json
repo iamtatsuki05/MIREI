@@ -4,7 +4,6 @@
   "split": "train",
   "text_column": "text",
   "vocab_size": 30000,
-  "min_frequency": 2,
   "model_type": "unigram",
   "push_to_hub": true,
   "private": true,

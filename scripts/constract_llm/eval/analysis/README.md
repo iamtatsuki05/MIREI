@@ -74,8 +74,8 @@ Before comparing, CKA requires that both points' `analysis.json` settings (langu
 
 ## Run record (2026-07-27)
 
-- 375 points analysed = **339** training checkpoints (**18 runs** that kept a checkpoint series, counting the WSL stage `Sentence-X-PT` and the FT stage `Sentence-X` as separate runs, every 100 steps) + **24** run finals (including 6 JP 0.5B runs that saved no checkpoints and only have the final model) + **12** pre-bidirectionalisation bases (10 models; sarashina2.2-Bi measured in both EN and JA). The manifest (`points.tsv`) and the sbatch with sha verification are in `pine11:/cl/work16/tatsuki-o/jobs/mirei-geo-20260727/runs/20260727-013310-r1/`.
-- **375/375 points COMPLETED**. Outputs are in `/cl/work16/tatsuki-o/data/outputs/mirei-eval/geometry-analysis/20260727-013310/<point>/analysis.json`, aggregates in `aggregate/{scalars,layers,cka}.tsv` under the same directory.
+- 375 points analysed = **339** training checkpoints (**18 runs** that kept a checkpoint series, counting the WSL stage `Sentence-X-PT` and the FT stage `Sentence-X` as separate runs, every 100 steps) + **24** run finals (including 6 JP 0.5B runs that saved no checkpoints and only have the final model) + **12** pre-bidirectionalisation bases (10 models; sarashina2.2-Bi measured in both EN and JA). The manifest (`points.tsv`) and the sbatch with sha verification are in the run directory `runs/20260727-013310-r1/` of the cluster job `mirei-geo-20260727` (not included in this repository).
+- **375/375 points COMPLETED**. Outputs are in `<output root>/mirei-eval/geometry-analysis/20260727-013310/<point>/analysis.json`, aggregates in `aggregate/{scalars,layers,cka}.tsv` under the same directory.
 - Issues handled during the run:
   - The run-root `model.safetensors` of `Sentence-Sarashina-Bi-{EN,JP}-1B-PT` was corrupted (truncated on save) → analysed the identical model on HF instead (the checkpoints and the HF copy were intact).
   - The checkpoints of `Sentence-Llama-Bi-JP-1B-bs1024` (FT stage) reference `auto_map` locally but did not include `modeling_bidirectional_llama.py` → copied it from the source.

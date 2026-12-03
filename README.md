@@ -112,10 +112,10 @@ uv run tox    # pytest + ruff check + ruff format --check
 ## Citation
 
 ```bibtex
-@article{MIREI,
+@inproceedings{MIREI,
   title={同一条件下における Encoder/Decoder アーキテクチャによる文埋め込みの性能分析},
   author={岡田 龍樹 and 杉本 徹},
-  journal={言語処理学会第 32 回年次大会 (NLP2026)},
+  booktitle={言語処理学会第 32 回年次大会 (NLP2026)},
   year={2026}
 }
 

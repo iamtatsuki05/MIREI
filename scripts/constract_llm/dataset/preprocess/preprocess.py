@@ -17,8 +17,8 @@ class CLIConfig(BaseModel):
         ...,
         description='Directory to save the processed data.',
     )
-    text_fields: list[str] = Field(
-        default_factory=list,
+    text_fields: list[str] | None = Field(
+        None,
         description='List of text fields to process. If not provided, all fields will be processed.',
     )
 
