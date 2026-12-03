@@ -1,85 +1,55 @@
-# Fine-tuning Scripts
+# Sentence Transformer Training
 
 English / [日本語](README_JA.md)
 
-This directory contains scripts for fine-tuning language models.
+`run_st.py` trains a Sentence Transformer with `CachedMultipleNegativesRankingLoss` (in-batch negatives, plus an explicit negative when `negative_column_name` is set). Training uses the Sentence Transformers Trainer, and the model is saved to `output_dir` at the end.
 
-## Available Scripts
-
-- `run_st.py` - Script for Sentence Transformer fine-tuning
-
-## Sentence Transformer
-
-The `run_st.py` script is used for fine-tuning Sentence Transformer models, which are designed to generate meaningful embeddings for sentences that capture semantic similarity.
-
-### Key Features
-
-- Supports training with triplet loss (CachedMultipleNegativesRankingLoss)
-- Configurable dataset loading and processing
-- Support for multiple datasets and subsets
-- Evaluation using triplet evaluator
-
-### Usage
+## Usage
 
 ```bash
-python scripts/constract_llm/train/ft/run_st.py config/constract_llm/train/ft/Sentence-ModernBERT-JP-0.5B/ft.json
+uv run python scripts/constract_llm/train/ft/run_st.py config/constract_llm/train/ft/Sentence-ModernBERT-JP-0.5B/ft.json
 ```
 
-For multi-GPU training:
+Multi-GPU:
 
 ```bash
-uv run torchrun \
-  --standalone \
-  --nnodes 1 \
-  --nproc-per-node $NUM_GPU \
+uv run torchrun --standalone --nnodes 1 --nproc-per-node $NUM_GPU \
   scripts/constract_llm/train/ft/run_st.py config/constract_llm/train/ft/Sentence-ModernBERT-JP-0.5B/ft.json
 ```
 
-### Custom Parameters
+## Options
 
-- `anchor_column_name`: Column name for anchor sentences
-- `positive_column_name`: Column name for positive sentences
-- `negative_column_name`: Column name for negative sentences
-- `label_column_name`: Column name for labels (used for group_by_label batch sampler)
-- `evaluator_type`: Type of evaluator to use (e.g., 'triplet')
-- `max_subset_samples`: Maximum number of samples per subset
-- `streaming`: Whether to use streaming datasets
-- `use_all_subset`: Whether to use all available subsets
-- `use_subsets`: List of specific subsets to use
-- `max_seq_length`: Maximum sequence length for tokenization
+Defined in `src/mirei/constract_llm/train/st/data_class/`. `TrainingArguments` are the Sentence Transformers `SentenceTransformerTrainingArguments`.
 
-For detailed parameter information, refer to the data classes in `src/mirei/constract_llm/train/st/data_class/`.
+Data (`DataTrainingArguments`):
 
-### Model Parameters
+- `dataset_name` / `dataset_config_name`, or `train_file` / `validation_file`.
+- `use_all_subset` (load every config of `dataset_name`) or `use_subsets` (a list of configs). Each subset gets a constant `label`, which `batch_sampler: group_by_label` (used in all configs) uses to group batches by subset.
+- `max_subset_samples`: maximum samples per subset.
+- `anchor_column_name`, `positive_column_name`, `negative_column_name`, `label_column_name`.
+- `evaluator_type` (default `triplet`): `triplet` or `information_retrieval`.
+- `streaming`, `max_seq_length`, `max_train_samples`, `max_eval_samples`, `validation_split_percentage` (default `5`), `disable_hf_cache`.
 
-- `model_name_or_path`: Path to pre-trained model or model identifier from Hugging Face Hub
-- `loss_cache_mini_batch_size`: Mini-batch size for loss caching
-- `loss_scale`: Scale factor for loss
-- `torch_dtype`: Data type for model weights (float16, float32, etc.)
-- `attn_implementation`: Attention implementation to use (e.g., 'flash_attention_2')
-- `low_cpu_mem_usage`: Whether to use low CPU memory usage when loading the model
+Model and loss (`ModelArguments`):
 
-## Configuration Files
+- `model_name_or_path`, `trust_remote_code`, `torch_dtype`, `attn_implementation` (default `sdpa`), `low_cpu_mem_usage`.
+- `loss_scale` (default `20.0`), `loss_cache_mini_batch_size`, `gather_across_devices` (default `False`; gathers in-batch negatives across GPUs).
 
-Configuration files for fine-tuning are stored in `config/constract_llm/train/ft/`:
+## Configs
 
-- `Sentence-Llama-Bi-JP-0.5B/pt.json` - Configuration for fine-tuning pre-trained Llama-Bi-JP-0.5B as a Sentence Transformer
-- `Sentence-Llama-Bi-JP-0.5B/ft.json` - Configuration for fine-tuning Llama-Bi-JP-0.5B as a Sentence Transformer
-- `Sentence-Llama-Bi-EN-0.5B/pt.json` / `Sentence-Llama-Bi-EN-0.5B/ft.json` - English WSL and FT configurations for Llama-Bi-0.5B
-- `Sentence-Llama-Bi-JP-1B/pt.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-JP-1B/pt-bs8192.json` / `Sentence-Llama-Bi-JP-1B/ft.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-JP-1B/ft-bs1024.json` - Japanese WSL and FT configurations for Llama-Bi-1B
-- `Sentence-Llama-Bi-EN-1B/pt.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-EN-1B/pt-bs8192.json` / `Sentence-Llama-Bi-EN-1B/ft.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-EN-1B/ft-bs1024.json` - English WSL and FT configurations for Llama-Bi-1B
-- `Sentence-Llama-Bi-JP-3B/pt.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-JP-3B/pt-bs16384.json` / `Sentence-Llama-Bi-JP-3B/ft.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-JP-3B/ft-bs2048.json` - Japanese WSL and FT configurations for Llama-Bi-3B
-- `Sentence-Llama-Bi-EN-3B/pt.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-EN-3B/pt-bs16384.json` / `Sentence-Llama-Bi-EN-3B/ft.json` (total batch matched to 0.5B) / `Sentence-Llama-Bi-EN-3B/ft-bs2048.json` - English WSL and FT configurations for Llama-Bi-3B
-- `Sentence-ModernBERT-JP-0.5B/pt.json` - Configuration for fine-tuning pre-trained ModernBERT-JP-0.5B as a Sentence Transformer
-- `Sentence-ModernBERT-JP-0.5B/ft.json` - Configuration for fine-tuning ModernBERT-JP-0.5B as a Sentence Transformer
-- `Sentence-ModernBERT-EN-0.5B/pt.json` / `Sentence-ModernBERT-EN-0.5B/ft.json` - English WSL and FT configurations for ModernBERT-0.5B
-- `Sentence-ModernBERT-JP-1B/pt.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-JP-1B/pt-bs8192.json` / `Sentence-ModernBERT-JP-1B/ft.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-JP-1B/ft-bs1024.json` - Japanese WSL and FT configurations for ModernBERT-1B
-- `Sentence-ModernBERT-EN-1B/pt.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-EN-1B/pt-bs8192.json` / `Sentence-ModernBERT-EN-1B/ft.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-EN-1B/ft-bs1024.json` - English WSL and FT configurations for ModernBERT-1B
-- `Sentence-ModernBERT-JP-3B/pt.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-JP-3B/pt-bs16384.json` / `Sentence-ModernBERT-JP-3B/ft.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-JP-3B/ft-bs2048.json` - Japanese WSL and FT configurations for ModernBERT-3B
-- `Sentence-ModernBERT-EN-3B/pt.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-EN-3B/pt-bs16384.json` / `Sentence-ModernBERT-EN-3B/ft.json` (total batch matched to 0.5B) / `Sentence-ModernBERT-EN-3B/ft-bs2048.json` - English WSL and FT configurations for ModernBERT-3B
-- `Sentence-Sarashina-Bi-0.5B/pt.json` / `Sentence-Sarashina-Bi-0.5B/ft.json` - Japanese WSL and FT configurations for Sarashina-Bi-0.5B
-- `Sentence-Sarashina-Bi-EN-0.5B/pt.json` / `Sentence-Sarashina-Bi-EN-0.5B/ft.json` - English WSL and FT configurations for Sarashina-Bi-0.5B
-- `Sentence-Sarashina-Bi-JP-1B/pt.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-JP-1B/pt-bs8192.json` / `Sentence-Sarashina-Bi-JP-1B/ft.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-JP-1B/ft-bs1024.json` - Japanese WSL and FT configurations for Sarashina-Bi-1B
-- `Sentence-Sarashina-Bi-EN-1B/pt.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-EN-1B/pt-bs8192.json` / `Sentence-Sarashina-Bi-EN-1B/ft.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-EN-1B/ft-bs1024.json` - English WSL and FT configurations for Sarashina-Bi-1B
-- `Sentence-Sarashina-Bi-JP-3B/pt.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-JP-3B/pt-bs16384.json` / `Sentence-Sarashina-Bi-JP-3B/ft.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-JP-3B/ft-bs2048.json` - Japanese WSL and FT configurations for Sarashina-Bi-3B
-- `Sentence-Sarashina-Bi-EN-3B/pt.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-EN-3B/pt-bs16384.json` / `Sentence-Sarashina-Bi-EN-3B/ft.json` (total batch matched to 0.5B) / `Sentence-Sarashina-Bi-EN-3B/ft-bs2048.json` - English WSL and FT configurations for Sarashina-Bi-3B
+Under `config/constract_llm/train/ft/<model>/`. Each model is trained in two stages:
+
+- `pt.json` – WSL (weakly supervised learning) stage, starting from a pre-trained (bidirectional) model. Japanese configs use `cl-nagoya/ruri-dataset-v2-pt`; English configs use `data/processed/english_embedding/wsl/`.
+- `ft.json` – FT (supervised fine-tuning) stage, starting from the WSL model (`Sentence-<model>-PT`). Japanese configs use `cl-nagoya/ruri-v3-dataset-ft`; English configs use the output of `prepare_english_embedding_data.py` with `ft.json`.
+
+The English data is built with `scripts/constract_llm/dataset/prepare_english_embedding_data.py` (configs in `config/constract_llm/dataset/prepare_english_embedding_data/`).
+
+Model directories:
+
+| Size | Japanese | English |
+| --- | --- | --- |
+| 0.5B | `Sentence-ModernBERT-JP-0.5B`, `Sentence-Llama-Bi-JP-0.5B`, `Sentence-Sarashina-Bi-0.5B` | `Sentence-ModernBERT-EN-0.5B`, `Sentence-Llama-Bi-EN-0.5B`, `Sentence-Sarashina-Bi-EN-0.5B`, `Sentence-Mistral-Bi-EN-0.5B`, `Sentence-Qwen2.5-Bi-EN-0.5B`, `Sentence-Qwen2.5-Scratch-Bi-EN-0.5B`, `Sentence-InstructLM-Bi-EN-0.5B` |
+| 1B | `Sentence-ModernBERT-JP-1B`, `Sentence-Llama-Bi-JP-1B`, `Sentence-Sarashina-Bi-JP-1B` | `Sentence-ModernBERT-EN-1B`, `Sentence-Llama-Bi-EN-1B`, `Sentence-Sarashina-Bi-EN-1B` |
+| 3B | `Sentence-ModernBERT-JP-3B`, `Sentence-Llama-Bi-JP-3B`, `Sentence-Sarashina-Bi-JP-3B` | `Sentence-ModernBERT-EN-3B`, `Sentence-Llama-Bi-EN-3B`, `Sentence-Sarashina-Bi-EN-3B` |
+
+The 1B and 3B directories also have batch-size variants: `pt.json` / `ft.json` keep the same total batch size as 0.5B, and `pt-bs8192.json` / `ft-bs1024.json` (1B) and `pt-bs16384.json` / `ft-bs2048.json` (3B) use the larger total batch size given in the file name.

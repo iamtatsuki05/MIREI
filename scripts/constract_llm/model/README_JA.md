@@ -1,70 +1,53 @@
-# モデル初期化スクリプト
+# モデル関連スクリプト
 
 [English](README.md) / 日本語
 
-このディレクトリには、言語モデルの初期化を行うスクリプトが含まれています。
+ランダム初期化したモデルの作成と、双方向カスタムモデルの書き出しを行うスクリプトです。どのスクリプトも第1引数に設定ファイル（JSON/YAML/TOML）を取り（`save_custom_model.py` は設定ファイルなしでも動きます）、設定ファイルの値はコマンドラインで `--key=value` と指定して上書きできます。
 
-## 概要
+同梱の設定例は `push_to_hub: true` になっているので、ローカル保存だけにしたい場合は `--push_to_hub=False` を付けてください。
 
-`init_model.py`スクリプトは、事前学習済みモデルを初期化し、後続のFineTuneやその他の処理のために準備します。
+## `init_model.py`
 
-## 機能
-
-- 様々なモデルタイプをサポート
-- Hugging Face Hubからのモデルロードまたはローカルパスからのロード
-- モデルをローカルに保存またはHugging Face Hubにプッシュ可能
-- 再現性のためのシード設定
-
-## 使用方法
+既存モデルの config から重みをランダムに初期化したモデルを作り（`from_config`）、トークナイザーと一緒に保存します。事前学習済みの重みは読み込みません。
 
 ```bash
-python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json
+uv run python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json
+uv run python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json --seed=0 --push_to_hub=False
 ```
 
-コマンドライン引数を使用して設定ファイルの値を上書きすることも可能です：
+| パラメータ | 既定値 | 説明 |
+| --- | --- | --- |
+| `model_name_or_path` | 必須 | config の取得元モデル（Hugging Face 名またはパス） |
+| `tokenizer_name_or_path` | `null` | モデルと一緒に保存するトークナイザー。未指定なら `model_name_or_path` |
+| `revision` | `main` | モデル config のリビジョン |
+| `tokenizer_revision` | `null` | トークナイザーのリビジョン。未指定なら `revision` |
+| `model_type` | 必須 | `causal`、`masked`、`seq2seq`、`generic` のいずれか（それぞれ `AutoModelForCausalLM`、`AutoModelForMaskedLM`、`AutoModelForSeq2SeqLM`、`AutoModel`） |
+| `output_dir` | `null` | 出力先ディレクトリ。未指定なら `<model_name_or_path の末尾>-init` |
+| `push_to_hub` | `false` | モデルとトークナイザーを Hugging Face Hub にプッシュする |
+| `private` | `true` | Hub リポジトリを非公開にする |
+| `seed` | `42` | 乱数シード |
+| `repo_id` | `null` | プッシュ先の Hub リポジトリ。未指定なら `output_dir` の末尾のディレクトリ名 |
+
+モデルサイズごとの設定は `config/constract_llm/model/init_model/` にあります（例: `Llama-1B.json`、`ModernBERT-1B.json`、`Qwen2.5-0.5B.json`）。
+
+## `save_custom_model.py`
+
+Llama・Mistral・Qwen2 のチェックポイントを `src/mirei/constract_llm/model/custom/` の双方向モデルクラスで読み込み、`trust_remote_code=True` で読み込める形で保存します。出力先にはモデル、トークナイザー、`modeling_bidirectional_<family>.py` のコピーが置かれ、`config.json` に `auto_map` が追記されます。
 
 ```bash
-python scripts/constract_llm/model/init_model.py config/constract_llm/model/init_model/config.json --model_type=encoder --push_to_hub=False
+uv run python scripts/constract_llm/model/save_custom_model.py config/constract_llm/model/save_custom_model/llama_bi.json
+uv run python scripts/constract_llm/model/save_custom_model.py --model_name_or_path path/to/model --revision=None --custom_model_type llama --task_type mntp --output_dir ./artifacts
 ```
 
-## 設定ファイル
+| パラメータ | 既定値 | 説明 |
+| --- | --- | --- |
+| `model_name_or_path` | 必須 | 元モデルの Hugging Face 名またはパス |
+| `revision` | `main` | Hub のリビジョン。ローカルパスの場合は `null` にする |
+| `custom_model_type` | 必須 | `llama`、`mistral`、`qwen2` のいずれか |
+| `task_type` | `mntp` | `lm`（`<Family>BiModel`）、`mntp`（`<Family>BiForMNTP`）、`classification`（`<Family>BiForSequenceClassification`）のいずれか |
+| `output_dir` | 必須 | 出力先ディレクトリ |
+| `push_to_hub` | `false` | 出力先ディレクトリを Hugging Face Hub にアップロードする |
+| `repo_id` | `null` | Hub リポジトリ。`push_to_hub` が true の場合は必須 |
+| `private` | `true` | Hub リポジトリを非公開にする |
 
-初期化用の設定例は `config/constract_llm/model/init_model/` にあります。
-
-- `Llama-0.5B.json`
-- `Llama-1B.json`
-- `Llama-3B.json`
-- `ModernBERT-0.5B.json`
-- `ModernBERT-1B.json`
-- `ModernBERT-3B.json`
-- `config.json`
-
-### `save_custom_model.py`
-
-FineTune済みモデルやアダプタ構成を標準レイアウトでまとめ、必要に応じて Hub に公開します。
-
-**主な機能**
-- `src/mirei/constract_llm/model/save_custom_model.py` の `CUSTOM_MODEL_CONFIGS` で定義されたカスタムモデルをサポート。
-- タスク種別（例：`mntp`, `st`）と必須メタデータを検証した上でエクスポート。
-- モデルとトークナイザーを指定ディレクトリに保存し、プライベート／パブリックの Hub リポジトリへプッシュ可能。
-
-**使用方法**
-
-```bash
-python scripts/constract_llm/model/save_custom_model.py config/constract_llm/model/save_custom_model/llama_bi.json
-python scripts/constract_llm/model/save_custom_model.py --model_name_or_path path/to/model --custom_model_type llama_bi --task_type mntp --output_dir ./artifacts
-```
-
-設定例は `config/constract_llm/model/save_custom_model/` に用意されています。
-
-- `llama_bi.json`
-- `llama_bi_1b.json`
-- `llama_bi_3b.json`
-- `llama_bi_en.json`
-- `llama_bi_en_1b.json`
-- `llama_bi_en_3b.json`
-- `sarashina_bi.json`
-- `sarashina_bi_1b.json`
-- `sarashina_bi_3b.json`
-
-`push_to_hub` を有効にする場合は `repo_id` の指定を忘れないでください。
+モデルごとの設定は `config/constract_llm/model/save_custom_model/` にあります。

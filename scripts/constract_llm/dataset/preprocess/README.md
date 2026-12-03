@@ -2,48 +2,36 @@
 
 English / [日本語](README_JA.md)
 
-This directory contains scripts for dataset preprocessing.
-
-## Overview
-
-The `preprocess.py` script applies basic preprocessing to datasets, preparing them for subsequent processing steps.
-
-## Features
-
-- Applies preprocessing to specified text fields
-- Input can be a local file or Hugging Face dataset name
-- Saves processed data to the specified directory
+`preprocess.py` normalizes text fields with NFKC Unicode normalization and collapses runs of whitespace into a single space. Non-string values are left unchanged.
 
 ## Usage
 
 ```bash
-python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json
+uv run python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json
 ```
 
-You can also override configuration file values using command-line arguments:
+Config values can be overridden on the command line:
 
 ```bash
-python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json --text_fields='["content"]'
+uv run python scripts/constract_llm/dataset/preprocess/preprocess.py config/constract_llm/dataset/preprocess/config.json --text_fields='["text"]'
 ```
 
-## Configuration File
+The input is a local JSON file or a Hugging Face dataset name. For a Hugging Face dataset, only the `train` split (or the first split if there is no `train`) is read. The result is saved as `output_dir/preprocessed.json`.
 
-The configuration file is located at `config/constract_llm/dataset/preprocess/config.json`.
+## Configuration
 
-### Example Configuration
+Example: `config/constract_llm/dataset/preprocess/config.json`
 
 ```json
 {
-    "input_name_or_path": "imdb",
-    "output_dir": "./data/misc/json",
-    "text_fields": ["text", "label"]
+  "input_name_or_path": "imdb",
+  "output_dir": "data/misc/json",
+  "text_fields": ["text", "label"]
 }
 ```
 
-### Parameter Descriptions
-
-| Parameter | Description |
-|------------|------|
-| `input_name_or_path` | Path to the input dataset. Can be a local file or a Hugging Face dataset name. |
-| `output_dir` | Directory to save the processed data. |
-| `text_fields` | List of text fields to process. If not provided, all fields will be processed. |
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `input_name_or_path` | required | Local JSON file or Hugging Face dataset name |
+| `output_dir` | required | Output directory |
+| `text_fields` | `[]` | Fields to normalize. With an empty list, no field is changed |

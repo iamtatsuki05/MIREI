@@ -1,70 +1,90 @@
-# Alignment and Uniformity Evaluation Script
+# Alignment and Uniformity Evaluation
 
-This directory contains a script for evaluating alignment and uniformity metrics of sentence embedding models using the [SentenceTransformer](https://www.sbert.net/) library.
+English / [日本語](README_JA.md)
 
-## Overview
+`eval.py` loads a model with [SentenceTransformer](https://www.sbert.net/) and computes two metrics on L2-normalised embeddings:
 
-`eval.py` computes the following metrics for a given sentence embedding model:
-- **Alignment**: Measures how close positive sentence pairs are in the embedding space.
-- **Uniformity**: Measures how uniformly the embeddings are distributed on the hypersphere.
-
-The script supports configuration via JSON/YAML/TOML files or command-line arguments.
+- **Alignment**: mean squared L2 distance between positive pairs (lower means positives are closer).
+- **Uniformity**: `log(mean(exp(-2 * squared distance)))` over all sentence pairs (lower means more uniform on the hypersphere).
 
 ## Usage
 
 ```bash
-# Compute both alignment and uniformity
-python scripts/constract_llm/eval/isotropic/eval.py main --config_file_path=config/constract_llm/eval/ft/isotropic/example.json
+# Both metrics
+uv run python scripts/constract_llm/eval/isotropic/eval.py main --config_file_path=config/constract_llm/eval/ft/isotropic/example.json
 
-# Compute only alignment
-python scripts/constract_llm/eval/isotropic/eval.py alignment --config_file_path=config/constract_llm/eval/ft/isotropic/example.json
+# Alignment only
+uv run python scripts/constract_llm/eval/isotropic/eval.py alignment --config_file_path=config/constract_llm/eval/ft/isotropic/example.json
 
-# Compute only uniformity
-python scripts/constract_llm/eval/isotropic/eval.py uniformity --config_file_path=config/constract_llm/eval/ft/isotropic/example.json
+# Uniformity only
+uv run python scripts/constract_llm/eval/isotropic/eval.py uniformity --config_file_path=config/constract_llm/eval/ft/isotropic/example.json
+
+# Override config values
+uv run python scripts/constract_llm/eval/isotropic/eval.py main \
+  --config_file_path=config/constract_llm/eval/ft/isotropic/example.json \
+  --model_name_or_path=cl-nagoya/ruri-v3-30m --output_dir=output/
 ```
 
-You can also override config parameters via CLI:
+Configs for each model are in `config/constract_llm/eval/ft/isotropic/<model>/` (sentence embedding models) and `config/constract_llm/eval/pt/isotropic/<model>/` (pre-trained models).
 
-```bash
-python scripts/constract_llm/eval/isotropic/eval.py main --model_name_or_path=sentence-transformers/all-MiniLM-L6-v2 --output_dir=output/
-```
+## Data
 
-## Configuration
+- Positive pairs: the first two positive passages of each query in MIRACL (`miracl_name`, `miracl_lang`, `miracl_split`). If `positive_pair_dataset_name` is set, pairs are read from that dataset instead (`positive_pair_dataset_config_name`, `positive_pair_dataset_split`, `positive_pair_sentence1_column`, `positive_pair_sentence2_column`).
+- Random pairs: texts from Wikipedia (`wiki_name`, `wiki_lang`) shuffled with seed 42. Uniformity is computed over both sides of the random pairs (`2 * num_examples` texts).
 
-The script uses a config file compatible with `pydantic.BaseModel` (see `src/mirei/constract_llm/eval/isotropic/config.py`).
-Example (JSON):
+## Config
+
+Defined in `src/mirei/constract_llm/eval/sentence_model/config.py`. Example (`config/constract_llm/eval/ft/isotropic/example.json`):
 
 ```json
 {
-  "model_name_or_path": "sentence-transformers/all-MiniLM-L6-v2",
-  "output_dir": "output/",
-  "num_examples": 1000,
+  "model_name_or_path": "cl-nagoya/ruri-v3-30m",
+  "output_dir": "data/outputs/eval/isotropic",
+  "num_examples": 100,
+  "dtype": "bfloat16",
+  "attn_implementation": "flash_attention_2",
   "seed": 42,
-  "miracl_name": "miracl-ja",
+  "miracl_name": "miracl/miracl",
   "miracl_lang": "ja",
-  "wiki_name": "wikipedia-ja",
-  "wiki_lang": "ja"
+  "wiki_name": "wikimedia/wikipedia",
+  "wiki_lang": "20231101.ja"
 }
 ```
 
+| Key | Default | Notes |
+| --- | --- | --- |
+| `model_name_or_path` | required | Loaded with `trust_remote_code=True`. |
+| `output_dir` | `results` | |
+| `num_examples` | `None` (all pairs) | Number of positive and random pairs. |
+| `batch_size` | `32` | Encoding batch size. |
+| `seed` | `42` | |
+| `miracl_name` / `miracl_lang` / `miracl_split` | `miracl/miracl` / `ja` / `dev` | |
+| `wiki_name` / `wiki_lang` | `wikimedia/wikipedia` / `20231101.ja` | |
+| `positive_pair_dataset_name` / `positive_pair_dataset_config_name` | `None` / `None` | See [Data](#data). |
+| `positive_pair_dataset_split` | `dev` | |
+| `positive_pair_sentence1_column` / `positive_pair_sentence2_column` | `anchor` / `positive` | |
+| `dtype` / `attn_implementation` | `None` / `None` | Leave both unset, or set `bfloat16` with `flash_attention_2` or `sdpa`. Other values raise an error. |
+
+When both `dtype` and `attn_implementation` are set, the script checks that the loaded model reports them. If the model supports 8192 positions, `max_seq_length` is set to 8192; otherwise the model's own length is used.
+
 ## Output
 
-Results are saved as JSON files under `<output_dir>/alignment_and_uniformity/<model_name_or_path>/`:
+Results are saved to `<output_dir>/alignment_and_uniformity/<model_name_or_path>/`, with `/` in the model name replaced by `_`:
 
 - `main` → `result.json` (both metrics)
 - `alignment` → `alignment.json`
 - `uniformity` → `uniformity.json`
 
-Each file also records the resolved config, the model name, the number of pairs actually used, and a timestamp, so plots can be rebuilt from the JSON alone.
+Each file also stores the resolved config, the model name, the number of pairs used, and a timestamp, so plots can be rebuilt from the JSON alone.
 
-Example output (`result.json`):
+Example (`result.json`):
 
 ```json
 {
-  "model_name_or_path": "sentence-transformers/all-MiniLM-L6-v2",
+  "model_name_or_path": "cl-nagoya/ruri-v3-30m",
   "config": { "...": "resolved CLIConfig fields" },
-  "n_positive_pairs": 1000,
-  "n_random_pairs": 1000,
+  "n_positive_pairs": 100,
+  "n_random_pairs": 100,
   "meta": { "timestamp": 1752969600, "source": "isotropic_eval" },
   "alignment": 0.1234,
   "alignment_sq_distances": [0.1, 0.15, "..."],
@@ -73,4 +93,4 @@ Example output (`result.json`):
 }
 ```
 
-`alignment_sq_distances` holds the per-pair squared L2 distances of the positive pairs. `uniformity_sq_distance_histogram` is a 100-bin histogram over the squared distances of all ordered off-diagonal embedding pairs (each unordered pair is counted twice).
+`alignment_sq_distances` holds the squared L2 distance of each positive pair. `uniformity_sq_distance_histogram` is a 100-bin histogram of the squared distances over all ordered off-diagonal pairs (each unordered pair is counted twice).

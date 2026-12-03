@@ -2,72 +2,76 @@
 
 English / [日本語](README_JA.md)
 
-This directory contains scripts related to tokenizer training, extension, and merging.
+Scripts for training, extending and merging tokenizers. Each script takes a JSON config file as its first argument, and config values can be overridden on the command line as `--key=value`.
 
-## Scripts
-
-Extend an existing tokenizer with additional normal or special tokens.
-
-**Key features**
-- Loads lists of normal and special tokens from JSON files.
-- Persists the extended tokenizer locally and can push it to the Hugging Face Hub.
-
-**Usage**
-
-```bash
-python scripts/constract_llm/tokenizer/add_tokens.py config/constract_llm/tokenizer/add_tokens/config/config.json
-```
-
-Templates for normal/special token lists are stored under `config/constract_llm/tokenizer/add_tokens/config/`.
-
-## `merge_spm.py`
-
-Merge a base SentencePiece model with an additional one and export the result as both SentencePiece and Hugging Face tokenizer formats.
-
-**Key features**
-- Accepts local paths or Hub identifiers for base and additional tokenizers.
-- Saves the merged artefacts locally and optionally pushes to the Hub.
-
-**Usage**
-
-```bash
-python scripts/constract_llm/tokenizer/merge_spm.py config/constract_llm/tokenizer/merge_spm/config.json
-```
+All three scripts save the tokenizer to `output_dir`. With `push_to_hub: true` they also push it to a Hugging Face Hub repository named after the last component of `output_dir` (private when `private: true`, the default). The sample configs set `push_to_hub: true`; pass `--push_to_hub=False` to save locally only.
 
 ## `train_tokenizer.py`
 
-Train a new SentencePiece tokenizer from a Hugging Face dataset or local corpus.
-
-**Key features**
-- Supports `unigram`, `bpe`, and `wordpiece` model types via SentencePiece Trainer.
-- Handles very large corpora with streaming and `train_extremely_large_corpus` options.
-- Provides advanced switches such as byte fallback, digit splitting, and whitespace control.
-- Allows custom special tokens from JSON or defaults defined in the CLI config.
-
-**Usage**
+Trains a SentencePiece tokenizer on a dataset loaded with `datasets.load_dataset` (streaming) and saves it in both SentencePiece and Hugging Face (`LlamaTokenizer`) formats.
 
 ```bash
-python scripts/constract_llm/tokenizer/train_tokenizer.py config/constract_llm/tokenizer/train_tokenizer/config.json
+uv run python scripts/constract_llm/tokenizer/train_tokenizer.py config/constract_llm/tokenizer/train_tokenizer/config.json
 ```
 
-**Important parameters**
+The texts are first written to `output_dir/spm_input.txt`, one example per line with newlines replaced by spaces. The SentencePiece model is saved as `output_dir/spm_tokenizer.model`.
 
-| Parameter | Description |
-| --- | --- |
-| `dataset_name_or_path` | HF dataset identifier or local path. |
-| `dataset_config` | Optional dataset configuration name. |
-| `split` | Dataset split to load (default `train`). |
-| `text_column` | Field that contains the source text. |
-| `vocab_size` | Target vocabulary size. |
-| `model_type` | SentencePiece model type (`unigram`, `bpe`, `wordpiece`). |
-| `special_tokens_config` | JSON file that lists special tokens to add. |
-| `default_special_tokens` | Built-in fallback list used when no JSON is supplied. |
-| `max_train_samples` | Maximum number of examples to read (processes entire dataset if omitted). |
-| `train_extremely_large_corpus` | Enable SentencePiece large-corpus mode. |
-| `character_coverage` | Portion of characters covered by the model (0–1). |
-| `num_threads` | Number of threads used by SentencePiece Trainer. |
-| `byte_fallback` / `split_digits` / `allow_whitespace_only_pieces` / `remove_extra_whitespaces` | Advanced preprocessing switches. |
-| `input_sentence_size` | Maximum sentences consumed during training. |
-| `push_to_hub`, `private`, `output_dir` | Output control and Hub publishing options. |
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `dataset_name_or_path` | required | Hugging Face dataset name or a path `load_dataset` can read |
+| `dataset_config` | `null` | Dataset config name |
+| `split` | `train` | Split to read |
+| `text_column` | `text` | Text column |
+| `vocab_size` | `30000` | Vocabulary size |
+| `model_type` | `unigram` | SentencePiece model type: `unigram` or `bpe`. The CLI also accepts `wordpiece`, but SentencePiece has no such type |
+| `special_tokens_config` | `null` | JSON file with a list of special tokens |
+| `default_special_tokens` | see below | Used when `special_tokens_config` is not set or the file does not exist |
+| `max_train_samples` | `null` | Maximum number of examples to read (all when not set) |
+| `train_extremely_large_corpus` | `false` | SentencePiece `train_extremely_large_corpus` |
+| `character_coverage` | `1.0` | Character coverage (0.0-1.0) |
+| `num_threads` | `1` | Number of training threads |
+| `byte_fallback` | `true` | Enable byte fallback |
+| `split_digits` | `true` | Split digits into separate pieces |
+| `allow_whitespace_only_pieces` | `true` | Allow pieces that contain only whitespace |
+| `remove_extra_whitespaces` | `false` | Remove extra whitespace from the input |
+| `input_sentence_size` | `1000000000` | Maximum number of sentences used for training |
+| `push_to_hub` | `false` | Push to the Hugging Face Hub |
+| `private` | `true` | Make the Hub repository private |
+| `output_dir` | required | Output directory |
 
-Configuration templates reside in `config/constract_llm/tokenizer/`.
+`default_special_tokens` is `['<unk>', '<s>', '</s>', '<pad>', '<mask>', '<CLS>', '<SEP>', '<EOD>', '<MASK>', '\n']`. Of the special tokens, `<pad>`, `<s>` and `</s>` become control symbols, `<unk>` is skipped, and the rest become user-defined symbols.
+
+## `add_tokens.py`
+
+Adds normal tokens and special tokens (as `additional_special_tokens`) to an existing Hugging Face tokenizer.
+
+```bash
+uv run python scripts/constract_llm/tokenizer/add_tokens.py config/constract_llm/tokenizer/add_tokens/config/config.json
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `tokenizer_name_or_path` | required | Hugging Face model name or tokenizer path |
+| `normal_tokens_config_path` | required | JSON file with a list of normal tokens |
+| `special_tokens_config_path` | required | JSON file with a list of special tokens |
+| `push_to_hub` | `false` | Push to the Hugging Face Hub |
+| `private` | `true` | Make the Hub repository private |
+| `output_dir` | required | Output directory |
+
+Sample token lists are `config/constract_llm/tokenizer/add_tokens/config/normal_tokens.json` and `special_tokens.json` in the same directory.
+
+## `merge_spm.py`
+
+Appends the pieces of an additional SentencePiece-based tokenizer that are missing from a base tokenizer, keeping their scores. Both tokenizers are loaded with `AutoTokenizer.from_pretrained(..., use_fast=False)`, so they must be slow SentencePiece tokenizers. The merged model is saved as `output_dir/merged.model` and as a Hugging Face `LlamaTokenizer` in `output_dir`.
+
+```bash
+uv run python scripts/constract_llm/tokenizer/merge_spm.py config/constract_llm/tokenizer/merge_spm/config.json
+```
+
+| Parameter | Default | Description |
+| --- | --- | --- |
+| `base_tokenizer_name_or_path` | required | Base tokenizer (Hugging Face name or path) |
+| `additional_tokenizer_name_or_path` | required | Tokenizer whose pieces are added |
+| `output_dir` | required | Output directory |
+| `push_to_hub` | `false` | Push to the Hugging Face Hub |
+| `private` | `true` | Make the Hub repository private |
