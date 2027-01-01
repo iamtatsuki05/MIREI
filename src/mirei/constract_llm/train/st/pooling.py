@@ -8,6 +8,8 @@ def replace_pooling(model: SentenceTransformer, pooling_mode: str) -> None:
         raise ValueError(
             f'pooling_mode requires a [Transformer, Pooling] model, got {[type(m).__name__ for m in model]}'
         )
+    if pooling_mode.lower() == 'cls' and model.tokenizer.padding_side != 'right':
+        raise ValueError('cls pooling requires right padding because it reads the first token in each sequence')
     model[1] = models.Pooling(model[1].get_sentence_embedding_dimension(), pooling_mode=pooling_mode)
 
 

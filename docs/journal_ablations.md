@@ -11,6 +11,7 @@ issue #55 の「必須」の実験に使う config の一覧と実行順です�
   - `Llama-Bi-*` / `*-mntp-init`: `save_custom_model.py` で変換して push する
   - `Llama-Bi-EN-*-PT-stage2-mntp`: `stage2-mntp.json` の学習結果を push する
   - `Sentence-*-PT`: 同じディレクトリの `pt.json` の学習結果を push する
+- stage1 の変換用 config では、モデルごとに `output_dir` を `data/model/<リポジトリ名>` に分ける。たとえば `Llama-Bi-EN-1B-PT-stage1-ckpt1100` の保存先は `data/model/Llama-Bi-EN-1B-PT-stage1-ckpt1100`。
 - 双方向化は flash_attention_2 の経路でだけ効く (`modeling_bidirectional_llama.py` の `_update_causal_mask` の上書きは、transformers 4.56 の sdpa / eager の経路では使われない)。Llama-Bi 系の config は flash_attention_2 のまま変えない。
 
 ## 1. pooling の比較
@@ -19,7 +20,7 @@ issue #55 の「必須」の実験に使う config の一覧と実行順です�
 
 | config (`config/constract_llm/train/ft/`) | 出発点 | pooling | tokenizer の変更 |
 |---|---|---|---|
-| `Sentence-ModernBERT-EN-0.5B-cls` | `ModernBERT-EN-0.5B-PT-stage2` | cls | BOS を付ける |
+| `Sentence-ModernBERT-EN-0.5B-cls` | `ModernBERT-EN-0.5B-PT-stage2` | cls | なし (BOS を明示) |
 | `Sentence-Llama-EN-0.5B-causal-lasttoken` | `Llama-EN-0.5B-PT-stage2` (causal のまま) | lasttoken | EOS を付ける |
 | `Sentence-Llama-EN-0.5B-causal-mean` | `Llama-EN-0.5B-PT-stage2` (causal のまま) | mean | なし |
 | `Sentence-Llama-EN-1B-causal-lasttoken` | `Llama-EN-1B-PT-stage2` | lasttoken | EOS を付ける |
@@ -27,7 +28,8 @@ issue #55 の「必須」の実験に使う config の一覧と実行順です�
 | `Sentence-Llama-JP-1B-causal-lasttoken` | `Llama-JP-1B-PT-stage2` | lasttoken | EOS を付ける |
 
 - `pooling_mode` / `add_bos_token` / `add_eos_token` は `pt.json` だけに書く。`ft.json` は `pt.json` の学習結果 (SentenceTransformer として保存済み) を読むので、pooling と tokenizer の設定はそのまま引き継がれる。
-- 既存の tokenizer は、BOS も EOS も付けない設定になっている。cls と lasttoken を意味のある位置で取るため、BOS / EOS を付ける。
+- `ModernBERT-EN-0.5B-PT-stage2` の tokenizer は既定で文頭に BOS、文末に EOS を付け、右側にパディングする。`cls` は先頭位置の BOS を読むため、左パディングを指定すると学習前にエラーになる。
+- Llama の `lasttoken` では、最後の非パディング位置が EOS になるように `add_eos_token: true` を指定する。
 - tokenizer のクラスによっては `add_bos_token` / `add_eos_token` が黙って無視されるので、`run_st.py` は学習前に 1 文を tokenize して、BOS / EOS が実際に付いているかを確認し、付いていなければ止まる。
 
 ## 2. 事前学習量の比較
