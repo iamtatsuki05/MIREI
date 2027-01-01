@@ -53,6 +53,30 @@ def test_replace_pooling_swaps_mode_and_keeps_dimension() -> None:
     assert model[1].get_sentence_embedding_dimension() == 16
 
 
+def test_cls_pooling_reads_first_token_with_right_padding() -> None:
+    model = SentenceTransformer(modules=[_Stub(), models.Pooling(1)], device='cpu')
+    model.tokenizer.padding_side = 'right'
+
+    replace_pooling(model, 'cls')
+    features = model(
+        {
+            'token_embeddings': torch.tensor([[[1.0], [0.0]], [[2.0], [3.0]]]),
+            'attention_mask': torch.tensor([[1, 0], [1, 1]]),
+        }
+    )
+
+    assert features['sentence_embedding'].tolist() == [[1.0], [2.0]]
+
+
+@pytest.mark.parametrize('mode', ['cls', 'CLS'])
+def test_cls_pooling_rejects_left_padding(mode: str) -> None:
+    model = SentenceTransformer(modules=[_Stub(), models.Pooling(1)])
+    model.tokenizer.padding_side = 'left'
+
+    with pytest.raises(ValueError, match='right padding'):
+        replace_pooling(model, mode)
+
+
 def test_replace_pooling_rejects_unexpected_module_stack() -> None:
     model = SentenceTransformer(modules=[_Stub(), models.Pooling(16), models.Normalize()])
 
