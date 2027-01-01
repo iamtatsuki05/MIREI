@@ -27,6 +27,7 @@ import datasets
 import evaluate
 import fire
 import numpy as np
+import torch
 import transformers
 from datasets import load_dataset
 from transformers import (
@@ -492,7 +493,12 @@ def main(config_file_path: str | Path, **kwargs: Any) -> None:
 
     # Evaluation
     if training_args.do_eval:
+        # bf16_full_eval casts the parameters after training; ModernBERT's compiled MLP would keep reading the old ones.
+        torch._dynamo.reset()
         logger.info('*** Evaluate ***')
+        # The best checkpoint is loaded by now; schedulefree's optimizer.eval() would shift it towards the last step's
+        # state, and crashes on bf16_full_eval's cast.
+        trainer.optimizer = None
 
         # Loop to handle MNLI double evaluation (matched, mis-matched)
         tasks = [data_args.task_name]

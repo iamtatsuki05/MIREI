@@ -25,6 +25,7 @@ import datasets
 import evaluate
 import fire
 import numpy as np
+import torch
 import transformers
 from datasets import load_dataset
 from pydantic import Field
@@ -397,7 +398,12 @@ def main(config_file_path: str | Path | None = None, **kwargs: Any) -> None:
         trainer.save_state()
 
     if training_args.do_eval:
+        # bf16_full_eval casts the parameters after training; ModernBERT's compiled MLP would keep reading the old ones.
+        torch._dynamo.reset()
         logger.info('*** Evaluate ***')
+        # The best checkpoint is loaded by now; schedulefree's optimizer.eval() would shift it towards the last step's
+        # state, and crashes on bf16_full_eval's cast.
+        trainer.optimizer = None
         metrics = trainer.evaluate()
         metrics['eval_samples'] = len(eval_dataset)
         trainer.log_metrics('eval', metrics)

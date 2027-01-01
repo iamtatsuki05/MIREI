@@ -316,7 +316,12 @@ def main(config_file_path: str | Path | None = None, **kwargs: Any) -> None:
         trainer.save_state()
 
     if training_args.do_eval:
+        # bf16_full_eval casts the parameters after training; ModernBERT's compiled MLP would keep reading the old ones.
+        torch._dynamo.reset()
         logger.info('*** Evaluate ***')
+        # The best checkpoint is loaded by now; schedulefree's optimizer.eval() would shift it towards the last step's
+        # state, and crashes on bf16_full_eval's cast.
+        trainer.optimizer = None
         metrics = trainer.evaluate()
         metrics['eval_samples'] = len(processed['validation'])
         trainer.log_metrics('eval', metrics)
